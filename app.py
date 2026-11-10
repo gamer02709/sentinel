@@ -174,13 +174,6 @@ with tab_table:
     # Sincronizam inapoi in session_state
     st.session_state.pieces_list = edited_df
 
-# Afisam lista curenta de piese (sub taburi)
-if not st.session_state.pieces_list.empty:
-    st.markdown(f"**{len(st.session_state.pieces_list)} piese** in lista curenta:")
-    st.dataframe(st.session_state.pieces_list, use_container_width=True, hide_index=True)
-else:
-    st.info("Nicio piesa adaugata. Foloseste una din metodele de mai sus.")
-
 
 # ---- Validare input ----
 def validate_input(df: pd.DataFrame) -> list[str]:
