@@ -84,19 +84,29 @@ if "pieces_list" not in st.session_state:
         "can_rotate": [True, True, False],
     })
 
+# Functie ajutatoare pentru generare automata ID unic
+def generate_next_piece_id(df: pd.DataFrame) -> str:
+    """Genereaza urmatorul ID disponibil (P1, P2, ... sau litere)."""
+    existing_ids = set(str(val).strip() for val in df["id"].dropna()) if not df.empty and "id" in df.columns else set()
+    idx = 1
+    while f"P{idx}" in existing_ids:
+        idx += 1
+    return f"P{idx}"
+
+
 # --- Tab-uri: Adauga manual / Tabel / CSV ---
 tab_add, tab_table, tab_csv = st.tabs([
     "Adauga piesa", "Tabel editabil", "Incarca CSV"
 ])
 
 with tab_add:
-    st.markdown("Completeaza campurile si apasa **Adauga** pentru a adauga o piesa noua.")
-    col_id, col_label, col_w, col_h, col_qty, col_rot = st.columns([1, 1.5, 1, 1, 0.7, 0.8])
+    st.markdown("Completeaza dimensiunile si apasa **Adauga**. ID-ul este generat automat.")
+    auto_id = generate_next_piece_id(st.session_state.pieces_list)
 
-    with col_id:
-        new_id = st.text_input("ID", value="", placeholder="ex: D", key="add_id")
+    col_label, col_w, col_h, col_qty, col_rot = st.columns([1.5, 1, 1, 0.7, 0.8])
+
     with col_label:
-        new_label = st.text_input("Eticheta", value="", placeholder="ex: Blat", key="add_label")
+        new_label = st.text_input("Eticheta / Denumire", value="", placeholder=f"ex: Piesa {auto_id}", key="add_label")
     with col_w:
         new_width = st.number_input("Latime (mm)", min_value=1, value=500, step=10, key="add_w")
     with col_h:
@@ -109,21 +119,20 @@ with tab_add:
     col_add_btn, col_clear_btn, _ = st.columns([1, 1, 4])
     with col_add_btn:
         if st.button("Adauga", use_container_width=True):
-            if new_id.strip() == "":
-                st.error("ID-ul nu poate fi gol.")
-            else:
-                new_row = pd.DataFrame({
-                    "id": [new_id.strip()],
-                    "label": [new_label.strip() or new_id.strip()],
-                    "width": [new_width],
-                    "height": [new_height],
-                    "quantity": [new_qty],
-                    "can_rotate": [new_rotate],
-                })
-                st.session_state.pieces_list = pd.concat(
-                    [st.session_state.pieces_list, new_row], ignore_index=True
-                )
-                st.rerun()
+            piece_id = generate_next_piece_id(st.session_state.pieces_list)
+            label = new_label.strip() if new_label.strip() else piece_id
+            new_row = pd.DataFrame({
+                "id": [piece_id],
+                "label": [label],
+                "width": [new_width],
+                "height": [new_height],
+                "quantity": [new_qty],
+                "can_rotate": [new_rotate],
+            })
+            st.session_state.pieces_list = pd.concat(
+                [st.session_state.pieces_list, new_row], ignore_index=True
+            )
+            st.rerun()
 
     with col_clear_btn:
         if st.button("Sterge tot", use_container_width=True):
@@ -181,8 +190,6 @@ def validate_input(df: pd.DataFrame) -> list[str]:
         errors.append("Adauga cel putin o piesa.")
         return errors
     for i, row in df.iterrows():
-        if pd.isna(row.get("id")) or str(row["id"]).strip() == "":
-            errors.append(f"Randul {i+1}: ID-ul este gol.")
         if pd.isna(row.get("width")) or row["width"] <= 0:
             errors.append(f"Randul {i+1}: Latimea trebuie > 0.")
         if pd.isna(row.get("height")) or row["height"] <= 0:
@@ -195,14 +202,18 @@ def validate_input(df: pd.DataFrame) -> list[str]:
 def df_to_pieces(df: pd.DataFrame) -> list[Piece]:
     """Converteste DataFrame-ul in lista de Piece."""
     pieces = []
-    for _, row in df.iterrows():
+    for i, row in df.iterrows():
+        raw_id = row.get("id")
+        piece_id = str(raw_id).strip() if pd.notna(raw_id) and str(raw_id).strip() else f"P{i+1}"
+        raw_label = row.get("label")
+        label = str(raw_label).strip() if pd.notna(raw_label) and str(raw_label).strip() else piece_id
         pieces.append(Piece(
-            id=str(row["id"]).strip(),
+            id=piece_id,
             width=float(row["width"]),
             height=float(row["height"]),
             quantity=int(row["quantity"]),
             can_rotate=bool(row.get("can_rotate", True)),
-            label=str(row.get("label", row["id"])).strip(),
+            label=label,
         ))
     return pieces
 
