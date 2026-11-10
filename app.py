@@ -76,7 +76,7 @@ st.header("Piese de decupat")
 # Initializam lista de piese in session_state
 if "pieces_list" not in st.session_state:
     st.session_state.pieces_list = pd.DataFrame({
-        "id": ["A", "B", "C"],
+        "id": ["P1", "P2", "P3"],
         "label": ["Usa dulap", "Polita", "Laterala"],
         "width": [600, 400, 800],
         "height": [800, 300, 500],

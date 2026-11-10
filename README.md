@@ -45,8 +45,8 @@ from cutting.metrics import compute_metrics
 
 board = Board(width=2800, height=2070)
 pieces = [
-    Piece(id="A", width=600, height=800, quantity=4),
-    Piece(id="B", width=400, height=300, quantity=6),
+    Piece(id="P1", width=600, height=800, quantity=4),
+    Piece(id="P2", width=400, height=300, quantity=6),
 ]
 
 solver = MaxRectsSolver()
