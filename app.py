@@ -103,7 +103,7 @@ with tab_add:
     st.markdown("Completeaza dimensiunile si apasa **Adauga**. ID-ul este generat automat.")
     auto_id = generate_next_piece_id(st.session_state.pieces_list)
 
-    col_label, col_w, col_h, col_qty, col_rot = st.columns([1.5, 1, 1, 0.7, 0.8])
+    col_label, col_w, col_h, col_qty, col_rot = st.columns([1.5, 1, 1, 1.2, 0.8])
 
     with col_label:
         new_label = st.text_input("Eticheta / Denumire", value="", placeholder=f"ex: Piesa {auto_id}", key="add_label")
@@ -112,7 +112,27 @@ with tab_add:
     with col_h:
         new_height = st.number_input("Inaltime (mm)", min_value=1, value=400, step=10, key="add_h")
     with col_qty:
-        new_qty = st.number_input("Buc.", min_value=1, value=1, step=1, key="add_qty")
+        # Initializam cantitatea daca nu exista
+        if "add_piece_qty" not in st.session_state:
+            st.session_state.add_piece_qty = 1
+
+        st.caption("Numar bucati")
+        btn_dec_col, val_col, btn_inc_col = st.columns([1, 1.5, 1])
+        with btn_dec_col:
+            if st.button("-", key="qty_dec", use_container_width=True):
+                if st.session_state.add_piece_qty > 1:
+                    st.session_state.add_piece_qty -= 1
+                    st.rerun()
+        with val_col:
+            st.markdown(
+                f"<div style='text-align: center; font-size: 1.1rem; font-weight: bold; padding-top: 4px;'>"
+                f"{st.session_state.add_piece_qty}</div>",
+                unsafe_allow_html=True,
+            )
+        with btn_inc_col:
+            if st.button("+", key="qty_inc", use_container_width=True):
+                st.session_state.add_piece_qty += 1
+                st.rerun()
     with col_rot:
         new_rotate = st.checkbox("Rotire", value=True, key="add_rot")
 
@@ -121,6 +141,7 @@ with tab_add:
         if st.button("Adauga", use_container_width=True):
             piece_id = generate_next_piece_id(st.session_state.pieces_list)
             label = new_label.strip() if new_label.strip() else piece_id
+            new_qty = st.session_state.add_piece_qty
             new_row = pd.DataFrame({
                 "id": [piece_id],
                 "label": [label],
@@ -132,6 +153,8 @@ with tab_add:
             st.session_state.pieces_list = pd.concat(
                 [st.session_state.pieces_list, new_row], ignore_index=True
             )
+            # Reset cantitate dupa adaugare
+            st.session_state.add_piece_qty = 1
             st.rerun()
 
     with col_clear_btn:
