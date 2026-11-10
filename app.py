@@ -141,6 +141,13 @@ with tab_add:
             )
             st.rerun()
 
+    # Afisam lista de piese direct in tabul de adaugare
+    if not st.session_state.pieces_list.empty:
+        st.markdown(f"**Piese adaugate ({len(st.session_state.pieces_list)}):**")
+        st.dataframe(st.session_state.pieces_list, use_container_width=True, hide_index=True)
+    else:
+        st.info("Nicio piesa adaugata momentan.")
+
 with tab_csv:
     st.markdown("Incarca un fisier CSV cu coloanele: `id`, `width`, `height`, `quantity`, `can_rotate`")
     uploaded = st.file_uploader(
