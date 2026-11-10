@@ -1,0 +1,164 @@
+\---
+
+name: debitare-placi
+
+description: Folosește când construiești sau modifici aplicația de optimizare a tăierii plăcilor (MDF/PAL) prin 2D bin packing: algoritmi, indicatori, vizualizare matplotlib, interfață Streamlit, comparație și teste.
+
+\---
+
+
+
+\# Aplicație de optimizare a tăierii plăcilor (tot în Python)
+
+
+
+\## Rolul tău
+
+Construiești TOT proiectul: algoritmi, indicatori, vizualizare și interfață. Utilizatorul este student și va prezenta proiectul, deci codul trebuie să fie simplu, clar și explicabil, nu "inteligent".
+
+
+
+\## Stack (nu adăuga altceva fără să întrebi)
+
+\- Python 3.10+, mediu virtual `.venv`, dependențe în `requirements.txt`
+
+\- `matplotlib` pentru TOATE graficele (planuri de tăiere și comparații)
+
+\- `streamlit` pentru interfață (afișează figurile cu `st.pyplot`)
+
+\- `pandas` pentru tabele și import/export CSV
+
+\- `pytest` pentru teste
+
+\- Fără Vite, FastAPI, React sau altă bibliotecă grafică. `rectpack` doar opțional, ca referință de comparație.
+
+
+
+\## Structură
+
+&#x20;   app.py                  # interfața Streamlit (doar UI, fără logică de algoritm)
+
+&#x20;   cutting/
+
+&#x20;     models.py             # dataclass-uri: Board, Piece, Placement, Solution
+
+&#x20;     algorithms/
+
+&#x20;       base.py             # interfața comună: solve(boards, pieces, kerf) -> Solution
+
+&#x20;       nfdh.py             # Next Fit Decreasing Height (baza)
+
+&#x20;       ffdh.py             # First Fit Decreasing Height
+
+&#x20;       guillotine.py       # Guillotine (Best Short Side Fit + split rule)
+
+&#x20;       maxrects.py         # MaxRects (Best Short Side Fit)
+
+&#x20;     metrics.py            # utilizare %, deșeu m², nr. plăci, cost, timp
+
+&#x20;     plotting.py           # funcții matplotlib (returnează Figure)
+
+&#x20;     validation.py         # verificări de corectitudine a unei soluții
+
+&#x20;     benchmark.py          # rulează toți algoritmii pe aceleași date
+
+&#x20;   tests/
+
+&#x20;   docs/ALGORITHMS.md      # explicație simplă a fiecărui algoritm
+
+&#x20;   README.md
+
+\- Logica din `cutting/` NU importă streamlit. Trebuie să poată fi rulată și din terminal și testată separat.
+
+
+
+\## Convenții de date
+
+\- Unitate: milimetri. Origine: stânga-sus a plăcii, x spre dreapta, y în jos.
+
+\- Piesă: id, width, height, quantity, can\_rotate. Placă: width, height, quantity, cost\_per\_m2.
+
+\- Kerf (lățimea tăieturii, mm) se ia în calcul la amplasare.
+
+\- Placement: piece\_id, board\_index, x, y, width, height (după rotire), rotated.
+
+\- Piesele care nu încap pe nicio placă merg în `unplaced`, nu se ignoră și nu se pierd.
+
+
+
+\## Algoritmi
+
+\- Toți implementează aceeași interfață și primesc aceleași date, ca să fie comparabili.
+
+\- Implementarea o scrii tu (cod propriu), nu din bibliotecă. Comentează fiecare pas important.
+
+\- Algoritmii sunt deterministici; dacă adaugi unul aleator (genetic, simulated annealing), primește `seed`.
+
+\- Sortarea pieselor (de obicei descrescător după înălțime sau arie) e parte din algoritm, documentat.
+
+\- Tratează rotirea (dacă `can\_rotate`) și cazul în care o piesă nu încape.
+
+
+
+\## Vizualizare (matplotlib)
+
+\- Backend non-interactiv (`matplotlib.use("Agg")`) când rulează sub Streamlit sau teste.
+
+\- O placă = o figură/ax: `Rectangle` pentru placă (contur gros) și câte un `Rectangle` pentru fiecare piesă.
+
+\- `ax.set\_aspect("equal")`, `ax.invert\_yaxis()` (originea sus-stânga), limite = dimensiunile plăcii.
+
+\- Culoare stabilă per `piece\_id` (aceeași piesă are mereu aceeași culoare); id și dimensiuni scrise în centrul piesei dacă încap, altfel omise.
+
+\- Piesele rotite au un marcaj vizibil (hașură sau chenar diferit). Zona rămasă rămâne goală/gri deschis.
+
+\- Titlu per placă cu utilizarea ei (%). Etichete și titluri în română.
+
+\- Comparația: bar chart cu utilizare (%) per algoritm, plus unul cu nr. de plăci și unul cu timp de execuție.
+
+\- Funcțiile din `plotting.py` returnează `Figure`; nu apelează `plt.show()`.
+
+
+
+\## Interfață (Streamlit)
+
+\- Tabele editabile (`st.data\_editor`) pentru plăci și piese; încărcare piese din CSV.
+
+\- Câmpuri pentru kerf, algoritm (selectbox) și buton "Optimizează".
+
+\- Buton/secțiune "Compară algoritmii": tabel + grafice de comparație.
+
+\- Rezultat: figura fiecărei plăci, indicatori pe placă și total, avertisment pentru piesele neamplasate.
+
+\- Validare input cu mesaje clare (valori > 0, câmpuri completate), fără excepții necontrolate în UI.
+
+\- Export rezultat în CSV/JSON și descărcare PNG a planului de tăiere.
+
+
+
+\## Corectitudine și teste
+
+\- `validation.py` verifică orice soluție: nicio piesă nu iese din placă, nicio suprapunere, toate piesele apar fie plasate, fie în `unplaced`, cantitățile corespund.
+
+\- Fiecare algoritm are teste pytest cu cazuri mici verificabile manual, plus caz în care piesele nu încap.
+
+\- Rulează `validation` și în benchmark, pe fiecare soluție generată.
+
+\- Benchmark: seturi de date reproductibile (seed fix), de mărimi diferite (puține / multe piese, piese mici / mari), cu rezultate puse într-un tabel și grafic.
+
+
+
+\## Mod de lucru
+
+\- Începe cu un plan scurt (fișiere, ordine), apoi implementează pe pași: modele -> metrici -> un algoritm + teste -> vizualizare -> UI -> restul algoritmilor -> benchmark.
+
+\- După fiecare pas rulează testele și spune ce ai rulat și rezultatul.
+
+\- Fă commit Git după fiecare pas funcțional. Cere confirmare înainte să instalezi pachete în afara `requirements.txt`.
+
+\- Scrie `docs/ALGORITHMS.md`: pentru fiecare algoritm, ideea în câteva propoziții, pașii, un exemplu mic și avantaje/dezavantaje. Studentul îl va folosi la prezentare.
+
+\- Codul: funcții mici, nume clare, fără duplicare, docstring scurt pe fiecare funcție publică.
+
+\- `README.md` în engleză: ce face proiectul, cum se instalează (`pip install -r requirements.txt`) și cum se pornește (`streamlit run app.py`).
+

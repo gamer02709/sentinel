@@ -1,0 +1,86 @@
+# CutOptim2D — 2D Cutting Stock Optimization
+
+Application for optimizing the usage of MDF, PAL (chipboard) or similar flat material boards through 2D bin packing algorithms.
+
+## Features
+
+- **4 algorithms**: NFDH, FFDH, Guillotine (Best Short Side Fit), MaxRects (Best Short Side Fit)
+- **Visual cutting plans** with matplotlib (color-coded pieces, rotation indicators)
+- **Algorithm comparison** — side-by-side utilization, board count, and execution time charts
+- **Kerf support** — accounts for blade width in all calculations
+- **CSV import/export** — load pieces from CSV, export cutting plans
+- **JSON & PNG export** — download results in multiple formats
+- **Validation** — automatic correctness checking (no overlaps, no out-of-bounds pieces)
+
+## Installation
+
+```bash
+python -m venv .venv
+source .venv/bin/activate   # Linux/macOS
+# .venv\Scripts\activate    # Windows
+
+pip install -r requirements.txt
+```
+
+## Usage
+
+### Run the Streamlit app
+
+```bash
+streamlit run app.py
+```
+
+### Run tests
+
+```bash
+pytest tests/ -v
+```
+
+### Run from terminal (without UI)
+
+```python
+from cutting.models import Board, Piece
+from cutting.algorithms.maxrects import MaxRectsSolver
+from cutting.metrics import compute_metrics
+
+board = Board(width=2800, height=2070)
+pieces = [
+    Piece(id="A", width=600, height=800, quantity=4),
+    Piece(id="B", width=400, height=300, quantity=6),
+]
+
+solver = MaxRectsSolver()
+solution = solver.solve(board, pieces, kerf=4.0)
+metrics = compute_metrics(solution, board)
+
+print(f"Utilization: {metrics.utilization_percent}%")
+print(f"Boards used: {metrics.boards_used}")
+```
+
+## Project Structure
+
+```
+app.py                    # Streamlit UI (no algorithm logic)
+cutting/
+  models.py               # Dataclasses: Board, Piece, Placement, Solution
+  algorithms/
+    base.py               # Common interface: BaseSolver.solve()
+    nfdh.py               # Next Fit Decreasing Height
+    ffdh.py               # First Fit Decreasing Height
+    guillotine.py         # Guillotine (Best Short Side Fit + split rule)
+    maxrects.py           # MaxRects (Best Short Side Fit)
+  metrics.py              # Utilization %, waste, cost, time
+  plotting.py             # Matplotlib functions (return Figure)
+  validation.py           # Correctness checks for any solution
+  benchmark.py            # Run all algorithms on the same data
+tests/
+  test_algorithms.py      # Parameterized tests for all solvers
+  test_validation.py      # Tests for validation module
+  test_metrics.py         # Tests for metrics module
+docs/
+  ALGORITHMS.md           # Algorithm explanations (in Romanian)
+```
+
+## Algorithms
+
+See [docs/ALGORITHMS.md](docs/ALGORITHMS.md) for detailed explanations of each algorithm (in Romanian).

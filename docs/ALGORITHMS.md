@@ -1,0 +1,176 @@
+# Algoritmi de optimizare 2D — Documentație
+
+Acest document explică fiecare algoritm implementat în aplicație, cu ideea de bază, pașii, un exemplu mic și avantajele/dezavantajele.
+
+---
+
+## 1. NFDH — Next Fit Decreasing Height
+
+### Ideea
+Cel mai simplu algoritm de tip „shelf" (raft). Piesele sunt plasate pe rafturi orizontale, unul sub altul. Se menține doar **un singur raft activ** la un moment dat.
+
+### Pași
+1. **Sortează** piesele descrescător după înălțime.
+2. Creează primul raft pe placă (la y = 0).
+3. Pentru fiecare piesă:
+   - Dacă încape pe raftul curent (pe lățime) → o plasează acolo.
+   - Dacă nu încape → creează un raft nou sub cel curent.
+   - Dacă nu încape nici pe un raft nou → trece la o placă nouă.
+   - Dacă e prea mare pentru orice placă → o pune în `unplaced`.
+
+### Exemplu
+Placă 100×100, piese: 60×40, 50×40, 30×40
+
+```
+Raft 1 (y=0, h=40):  [60×40] [30×40]
+Raft 2 (y=40, h=40): [50×40]
+```
+Utilizare: (60×40 + 30×40 + 50×40) / (100×100) = 56%
+
+### Avantaje
+- ✅ Extrem de simplu de implementat
+- ✅ Rapid: O(n log n) datorită sortării
+
+### Dezavantaje
+- ❌ Utilizare slabă a spațiului (nu se întoarce la rafturi anterioare)
+- ❌ Spațiu pierdut în dreapta fiecărui raft
+
+---
+
+## 2. FFDH — First Fit Decreasing Height
+
+### Ideea
+Variantă îmbunătățită a NFDH. Diferența: pentru fiecare piesă, caută pe **toate rafturile existente** (nu doar cel curent), și o pune pe **primul în care încape**.
+
+### Pași
+1. **Sortează** piesele descrescător după înălțime.
+2. Pentru fiecare piesă:
+   - Scanează toate rafturile existente și o pune pe primul care are loc.
+   - Dacă nu încape pe niciun raft → creează unul nou.
+   - Dacă placa e plină → placă nouă.
+
+### Exemplu
+Placă 100×100, piese: 60×40, 50×40, 30×40
+
+```
+Raft 1 (y=0, h=40):  [60×40] [30×40]  ← 30×40 se potrivește lângă 60×40!
+Raft 2 (y=40, h=40): [50×40]
+```
+Același rezultat ca NFDH în acest caz, dar cu piese mai variate FFDH găsește soluții mai bune.
+
+### Avantaje
+- ✅ Rezultate mai bune decât NFDH
+- ✅ Simplu de implementat
+
+### Dezavantaje
+- ❌ Tot greedy, nu garantează optimul
+- ❌ Puțin mai lent decât NFDH (scanează toate rafturile)
+
+---
+
+## 3. Guillotine — Best Short Side Fit
+
+### Ideea
+Algoritm bazat pe **tăieturi guillotine** — tăieturi drepte, de la o margine a plăcii/dreptunghiului la cealaltă. Placa e tratată ca o colecție de dreptunghiuri libere. Când o piesă e plasată, dreptunghiul liber e împărțit în **exact 2** sub-dreptunghiuri printr-o tăietură orizontală sau verticală.
+
+### Pași
+1. **Sortează** piesele descrescător după arie.
+2. Inițializează placa ca un singur dreptunghi liber.
+3. Pentru fiecare piesă:
+   - Caută dreptunghiul liber cu cel mai bun fit (**Best Short Side Fit** — minimizează latura scurtă rămasă).
+   - Plasează piesa în colțul stânga-sus al dreptunghiului.
+   - **Split**: împarte dreptunghiul liber în 2 pe axa cu mai mult spațiu rămas.
+4. Dacă piesa nu încape pe niciun dreptunghi → placă nouă sau `unplaced`.
+
+### Regulă de split (Shorter Remaining Axis)
+```
+Dacă spațiul rămas pe lățime > spațiul pe înălțime:
+  → split vertical (dreptunghiul din dreapta ia toată înălțimea)
+Altfel:
+  → split orizontal (dreptunghiul de jos ia toată lățimea)
+```
+
+### Exemplu
+```
+Placă 100×100, piesă 60×40:
+
+Split vertical (60 < 40 pe remaining):
+┌──────┬────┐         ┌──────┬────┐
+│ 60×40│    │         │PIESA │ R1 │
+│      │ R1 │   →     │      │40×40│
+├──────┤40×40         ├──────┴────┤
+│  R2  │    │         │    R2     │
+│100×60│    │         │  100×60   │
+└──────┴────┘         └───────────┘
+```
+
+### Avantaje
+- ✅ Tăieturile sunt **realizabile practic** (guillotine)
+- ✅ Bun pentru industria mobilei (ferăstrău)
+
+### Dezavantaje
+- ❌ Spațiul se fragmentează din cauza tăieturilor drepte
+- ❌ Nu folosește spațiul la fel de bine ca MaxRects
+
+---
+
+## 4. MaxRects — Best Short Side Fit
+
+### Ideea
+Cel mai avansat algoritm. Menține o listă de **dreptunghiuri maximale libere** care **se pot suprapune** între ele (spre deosebire de Guillotine, unde dreptunghiurile libere nu se suprapun). Când o piesă e plasată, toate dreptunghiurile libere care se intersectează cu ea sunt sparte, iar cele conținute de altele sunt eliminate.
+
+### Pași
+1. **Sortează** piesele descrescător după arie.
+2. Inițializează placa ca un singur dreptunghi liber.
+3. Pentru fiecare piesă:
+   - Caută dreptunghiul liber cu **Best Short Side Fit**.
+   - Plasează piesa.
+   - **Split**: fiecare dreptunghi liber care se intersectează cu piesa e înlocuit cu până la **4** sub-dreptunghiuri maximale.
+   - **Prune**: elimină dreptunghiurile complet conținute de altele.
+
+### Exemplu
+```
+Plasare piesă P (30×20) în dreptunghi liber R (100×80):
+
+Dreptunghiuri maximale rezultate:
+R1: dreapta piesei (70×80)  — toată înălțimea
+R2: sub piesă (100×60)     — toată lățimea
+R3: stânga (0×0 → nu apare)
+R4: deasupra (0×0 → nu apare)
+
+R1 și R2 se suprapun! Asta e ok la MaxRects.
+```
+
+### Avantaje
+- ✅ **Cele mai bune rezultate** dintre algoritmii implementați
+- ✅ Utilizare apropiată de optim în multe cazuri practice
+
+### Dezavantaje
+- ❌ Mai lent: O(n²) per plasare din cauza split + prune
+- ❌ Tăieturile **nu sunt neapărat guillotine** (poate fi o problemă la fabricație)
+- ❌ Mai complex de implementat și explicat
+
+---
+
+## Comparație generală
+
+| Criteriu | NFDH | FFDH | Guillotine | MaxRects |
+|----------|------|------|------------|----------|
+| Complexitate | O(n log n) | O(n² · s) | O(n · r) | O(n · r²) |
+| Utilizare tipică | 60-75% | 70-80% | 75-85% | 80-95% |
+| Tăieturi guillotine | ❌ (shelf) | ❌ (shelf) | ✅ Da | ❌ Nu neapărat |
+| Simplitate | ⭐⭐⭐ | ⭐⭐⭐ | ⭐⭐ | ⭐ |
+| Recomandare | Prototipare | Producție simplă | Producție reală | Producție optimizată |
+
+Unde:
+- **n** = numărul de piese
+- **s** = numărul de rafturi (shelves)
+- **r** = numărul de dreptunghiuri libere
+
+---
+
+## Bibliografie
+
+- Lodi, A., Martello, S., Vigo, D. (2002). *Two-dimensional packing problems: A survey*. European Journal of Operational Research.
+- Jylänki, J. (2010). *A Thousand Ways to Pack the Bin — A Practical Approach to Two-Dimensional Rectangle Bin Packing*. Survey paper.
+- Coffman, E.G., Garey, M.R., Johnson, D.S. (1980). *An Application of Bin-Packing to Multiprocessor Scheduling*. SIAM Journal on Computing.

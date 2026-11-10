@@ -1,0 +1,148 @@
+"""
+Benchmark — rulează toți algoritmii pe aceleași seturi de date
+și compară rezultatele.
+
+Seturile de date sunt reproductibile (seed fix).
+Validarea rulează pe fiecare soluție generată.
+"""
+
+from __future__ import annotations
+
+import random
+
+import pandas as pd
+
+from .models import Board, Piece, Solution
+from .metrics import compute_metrics, Metrics
+from .validation import validate_solution
+from .algorithms.nfdh import NFDHSolver
+from .algorithms.ffdh import FFDHSolver
+from .algorithms.guillotine import GuillotineSolver
+from .algorithms.maxrects import MaxRectsSolver
+
+
+# Toți algoritmii disponibili
+ALL_SOLVERS = [NFDHSolver(), FFDHSolver(), GuillotineSolver(), MaxRectsSolver()]
+
+
+def generate_test_pieces(
+    n: int,
+    min_size: int = 100,
+    max_size: int = 800,
+    seed: int = 42,
+) -> list[Piece]:
+    """Generează un set de piese aleatorii reproductibil.
+
+    Args:
+        n: câte piese diferite.
+        min_size: dimensiunea minimă (mm).
+        max_size: dimensiunea maximă (mm).
+        seed: seed pentru reproducibilitate.
+
+    Returns:
+        Lista de piese generate.
+    """
+    rng = random.Random(seed)
+    pieces = []
+    for i in range(n):
+        w = rng.randint(min_size, max_size)
+        h = rng.randint(min_size, max_size)
+        qty = rng.randint(1, 3)
+        pieces.append(Piece(
+            id=f"P{i+1}",
+            width=w,
+            height=h,
+            quantity=qty,
+            can_rotate=True,
+            label=f"Piesă {i+1}",
+        ))
+    return pieces
+
+
+def run_benchmark(
+    board: Board,
+    pieces: list[Piece],
+    kerf: float = 0.0,
+    solvers: list | None = None,
+) -> list[dict]:
+    """Rulează toți algoritmii pe aceleași date și returnează rezultatele.
+
+    Args:
+        board: placa de tăiere.
+        pieces: piesele de decupat.
+        kerf: lățimea tăieturii (mm).
+        solvers: lista de solvere (implicit: toate).
+
+    Returns:
+        Listă de dict-uri cu cheile:
+          - algorithm: numele algoritmului
+          - solution: obiectul Solution
+          - metrics: obiectul Metrics
+          - validation_errors: lista de erori de validare
+    """
+    if solvers is None:
+        solvers = ALL_SOLVERS
+
+    results = []
+    for solver in solvers:
+        solution = solver.solve(board, pieces, kerf)
+        metrics = compute_metrics(solution, board)
+        errors = validate_solution(solution, board, pieces, kerf)
+
+        results.append({
+            "algorithm": solver.name,
+            "solution": solution,
+            "metrics": metrics,
+            "validation_errors": errors,
+        })
+
+    return results
+
+
+def benchmark_to_dataframe(results: list[dict]) -> pd.DataFrame:
+    """Transformă rezultatele benchmark-ului într-un DataFrame.
+
+    Args:
+        results: lista de rezultate din run_benchmark.
+
+    Returns:
+        Un DataFrame cu o linie per algoritm.
+    """
+    rows = []
+    for r in results:
+        m: Metrics = r["metrics"]
+        rows.append({
+            "Algoritm": r["algorithm"],
+            "Utilizare (%)": m.utilization_percent,
+            "Deșeu (%)": m.waste_percent,
+            "Deșeu (mm²)": m.waste_area_mm2,
+            "Plăci folosite": m.boards_used,
+            "Cost total": m.total_cost,
+            "Timp (ms)": m.elapsed_ms,
+            "Piese neplasate": m.unplaced_count,
+            "Erori validare": len(r["validation_errors"]),
+        })
+    return pd.DataFrame(rows)
+
+
+# ---- Seturi de date predefinite ----
+BENCHMARK_CONFIGS = [
+    {
+        "name": "Puține piese mari",
+        "board": Board(width=2800, height=2070, cost_per_m2=15.0),
+        "pieces_args": {"n": 5, "min_size": 500, "max_size": 1200, "seed": 1},
+        "kerf": 4.0,
+    },
+    {
+        "name": "Multe piese mici",
+        "board": Board(width=2800, height=2070, cost_per_m2=15.0),
+        "pieces_args": {"n": 20, "min_size": 100, "max_size": 400, "seed": 2},
+        "kerf": 4.0,
+    },
+    {
+        "name": "Mix realist",
+        "board": Board(width=2800, height=2070, cost_per_m2=15.0),
+        "pieces_args": {"n": 10, "min_size": 200, "max_size": 800, "seed": 3},
+        "kerf": 3.5,
+    },
+]
