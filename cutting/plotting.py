@@ -59,6 +59,10 @@ def plot_board(
 
     fig, ax = plt.subplots(1, 1, figsize=(fig_w, fig_h + 0.5))
 
+    # Factori de conversie: mm din date → inch pe figură
+    mm_to_inch_x = fig_w / board.width
+    mm_to_inch_y = fig_h / board.height
+
     # Conturul plăcii
     board_rect = patches.Rectangle(
         (0, 0), board.width, board.height,
@@ -82,13 +86,22 @@ def plot_board(
 
         # Etichetă în centrul piesei (dacă încape)
         base_id = p.piece_id.rsplit("_", 1)[0] if "_" in p.piece_id else p.piece_id
-        label = f"{base_id}\n{p.width:.0f}×{p.height:.0f}"
-        font_size = min(p.width, p.height) * 0.12
-        if font_size >= 5:
+        label = f"{base_id}\n{p.width:.0f}x{p.height:.0f}"
+
+        # Calculăm dimensiunea piesei in inch pe figură
+        piece_w_inches = p.width * mm_to_inch_x
+        piece_h_inches = p.height * mm_to_inch_y
+        min_inches = min(piece_w_inches, piece_h_inches)
+
+        # Font proportional cu piesa, dar limitat intre 5pt si 9pt
+        font_size = max(5, min(9, min_inches * 10))
+
+        # Afișăm doar dacă piesa e destul de mare (~0.5 inch pe figură)
+        if min_inches >= 0.45:
             ax.text(
                 p.x + p.width / 2, p.y + p.height / 2,
                 label, ha="center", va="center",
-                fontsize=max(font_size, 6), fontweight="bold",
+                fontsize=font_size, fontweight="bold",
                 color="white",
             )
 

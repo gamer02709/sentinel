@@ -1,12 +1,12 @@
 """
-Aplicația Streamlit pentru optimizarea tăierii plăcilor 2D.
+Aplicatia Streamlit pentru optimizarea taierii placilor 2D.
 
-Interfața permite:
-- Introducerea dimensiunilor plăcii și a pieselor
-- Selectarea algoritmului și a parametrilor (kerf)
-- Vizualizarea planului de tăiere
+Interfata permite:
+- Introducerea dimensiunilor placii si a pieselor
+- Selectarea algoritmului si a parametrilor (kerf)
+- Vizualizarea planului de taiere
 - Compararea algoritmilor
-- Export CSV/JSON și descărcare PNG
+- Export CSV/JSON si descarcare PNG
 """
 
 import io
@@ -29,16 +29,15 @@ from cutting.plotting import (
 )
 from cutting.benchmark import run_benchmark, benchmark_to_dataframe
 
-# ---- Configurare pagină ----
+# ---- Configurare pagina ----
 st.set_page_config(
-    page_title="CutOptim2D — Optimizare tăiere plăci",
-    page_icon="🪵",
+    page_title="CutOptim2D — Optimizare taiere placi",
     layout="wide",
 )
 
-st.title("🪵 CutOptim2D — Optimizare tăiere plăci")
+st.title("CutOptim2D — Optimizare taiere placi")
 st.markdown(
-    "Aplicație pentru optimizarea utilizării plăcilor de MDF, PAL sau alte materiale "
+    "Aplicatie pentru optimizarea utilizarii placilor de MDF, PAL sau alte materiale "
     "similare, prin algoritmi de **bin packing 2D**."
 )
 
@@ -50,98 +49,151 @@ ALGORITHMS = {
     "MaxRects — Best Short Side Fit": MaxRectsSolver(),
 }
 
-# ---- Sidebar: parametri placă ----
-st.sidebar.header("📐 Placă disponibilă")
+# ---- Sidebar: parametri placa ----
+st.sidebar.header("Placa disponibila")
 board_width = st.sidebar.number_input(
-    "Lățime (mm)", min_value=1, value=2800, step=10,
+    "Latime (mm)", min_value=1, value=2800, step=10,
 )
 board_height = st.sidebar.number_input(
-    "Înălțime (mm)", min_value=1, value=2070, step=10,
+    "Inaltime (mm)", min_value=1, value=2070, step=10,
 )
 board_cost = st.sidebar.number_input(
-    "Cost per m² (opțional)", min_value=0.0, value=15.0, step=0.5,
+    "Cost per m2 (optional)", min_value=0.0, value=15.0, step=0.5,
 )
 kerf = st.sidebar.number_input(
-    "Kerf — lățimea tăieturii (mm)", min_value=0.0, value=4.0, step=0.5,
+    "Kerf — latimea taieturii (mm)", min_value=0.0, value=4.0, step=0.5,
 )
 
 board = Board(width=board_width, height=board_height, cost_per_m2=board_cost)
 
 # ---- Selectare algoritm ----
-st.sidebar.header("⚙️ Algoritm")
+st.sidebar.header("Algoritm")
 algo_name = st.sidebar.selectbox("Algoritm", list(ALGORITHMS.keys()))
 
 # ---- Introducere piese ----
-st.header("📋 Piese de decupat")
+st.header("Piese de decupat")
 
-col_upload, col_manual = st.columns([1, 2])
+# Initializam lista de piese in session_state
+if "pieces_list" not in st.session_state:
+    st.session_state.pieces_list = pd.DataFrame({
+        "id": ["A", "B", "C"],
+        "label": ["Usa dulap", "Polita", "Laterala"],
+        "width": [600, 400, 800],
+        "height": [800, 300, 500],
+        "quantity": [2, 4, 2],
+        "can_rotate": [True, True, False],
+    })
 
-with col_upload:
-    st.subheader("Încarcă din CSV")
+# --- Tab-uri: Adauga manual / Tabel / CSV ---
+tab_add, tab_table, tab_csv = st.tabs([
+    "Adauga piesa", "Tabel editabil", "Incarca CSV"
+])
+
+with tab_add:
+    st.markdown("Completeaza campurile si apasa **Adauga** pentru a adauga o piesa noua.")
+    col_id, col_label, col_w, col_h, col_qty, col_rot = st.columns([1, 1.5, 1, 1, 0.7, 0.8])
+
+    with col_id:
+        new_id = st.text_input("ID", value="", placeholder="ex: D", key="add_id")
+    with col_label:
+        new_label = st.text_input("Eticheta", value="", placeholder="ex: Blat", key="add_label")
+    with col_w:
+        new_width = st.number_input("Latime (mm)", min_value=1, value=500, step=10, key="add_w")
+    with col_h:
+        new_height = st.number_input("Inaltime (mm)", min_value=1, value=400, step=10, key="add_h")
+    with col_qty:
+        new_qty = st.number_input("Buc.", min_value=1, value=1, step=1, key="add_qty")
+    with col_rot:
+        new_rotate = st.checkbox("Rotire", value=True, key="add_rot")
+
+    col_add_btn, col_clear_btn, _ = st.columns([1, 1, 4])
+    with col_add_btn:
+        if st.button("Adauga", use_container_width=True):
+            if new_id.strip() == "":
+                st.error("ID-ul nu poate fi gol.")
+            else:
+                new_row = pd.DataFrame({
+                    "id": [new_id.strip()],
+                    "label": [new_label.strip() or new_id.strip()],
+                    "width": [new_width],
+                    "height": [new_height],
+                    "quantity": [new_qty],
+                    "can_rotate": [new_rotate],
+                })
+                st.session_state.pieces_list = pd.concat(
+                    [st.session_state.pieces_list, new_row], ignore_index=True
+                )
+                st.rerun()
+
+    with col_clear_btn:
+        if st.button("Sterge tot", use_container_width=True):
+            st.session_state.pieces_list = pd.DataFrame(
+                columns=["id", "label", "width", "height", "quantity", "can_rotate"]
+            )
+            st.rerun()
+
+with tab_csv:
+    st.markdown("Incarca un fisier CSV cu coloanele: `id`, `width`, `height`, `quantity`, `can_rotate`")
     uploaded = st.file_uploader(
-        "CSV cu coloanele: id, width, height, quantity, can_rotate",
+        "Selecteaza fisier CSV",
         type=["csv"],
     )
-
-# Date implicite pentru tabelul editabil
-default_pieces = pd.DataFrame({
-    "id": ["A", "B", "C"],
-    "label": ["Ușă dulap", "Poliță", "Laterală"],
-    "width": [600, 400, 800],
-    "height": [800, 300, 500],
-    "quantity": [2, 4, 2],
-    "can_rotate": [True, True, False],
-})
-
-with col_manual:
-    st.subheader("Editează manual")
     if uploaded is not None:
         try:
-            df_pieces = pd.read_csv(uploaded)
-            # Asigurăm coloanele necesare
+            df_csv = pd.read_csv(uploaded)
             required = {"id", "width", "height", "quantity"}
-            if not required.issubset(set(df_pieces.columns)):
-                st.error(f"CSV-ul trebuie să conțină coloanele: {required}")
-                df_pieces = default_pieces
+            if not required.issubset(set(df_csv.columns)):
+                st.error(f"CSV-ul trebuie sa contina coloanele: {required}")
             else:
-                if "can_rotate" not in df_pieces.columns:
-                    df_pieces["can_rotate"] = True
-                if "label" not in df_pieces.columns:
-                    df_pieces["label"] = df_pieces["id"]
+                if "can_rotate" not in df_csv.columns:
+                    df_csv["can_rotate"] = True
+                if "label" not in df_csv.columns:
+                    df_csv["label"] = df_csv["id"]
+                st.session_state.pieces_list = df_csv
+                st.success(f"{len(df_csv)} piese incarcate din CSV.")
         except Exception as e:
             st.error(f"Eroare la citirea CSV: {e}")
-            df_pieces = default_pieces
-    else:
-        df_pieces = default_pieces
 
+with tab_table:
+    st.markdown("Editeaza direct in tabel. Poti adauga/sterge randuri.")
     edited_df = st.data_editor(
-        df_pieces,
+        st.session_state.pieces_list,
         num_rows="dynamic",
         use_container_width=True,
         key="pieces_editor",
     )
+    # Sincronizam inapoi in session_state
+    st.session_state.pieces_list = edited_df
+
+# Afisam lista curenta de piese (sub taburi)
+if not st.session_state.pieces_list.empty:
+    st.markdown(f"**{len(st.session_state.pieces_list)} piese** in lista curenta:")
+    st.dataframe(st.session_state.pieces_list, use_container_width=True, hide_index=True)
+else:
+    st.info("Nicio piesa adaugata. Foloseste una din metodele de mai sus.")
+
 
 # ---- Validare input ----
 def validate_input(df: pd.DataFrame) -> list[str]:
-    """Validează tabelul de piese."""
+    """Valideaza tabelul de piese."""
     errors = []
     if df.empty:
-        errors.append("Adaugă cel puțin o piesă.")
+        errors.append("Adauga cel putin o piesa.")
         return errors
     for i, row in df.iterrows():
         if pd.isna(row.get("id")) or str(row["id"]).strip() == "":
-            errors.append(f"Rândul {i+1}: ID-ul este gol.")
+            errors.append(f"Randul {i+1}: ID-ul este gol.")
         if pd.isna(row.get("width")) or row["width"] <= 0:
-            errors.append(f"Rândul {i+1}: Lățimea trebuie > 0.")
+            errors.append(f"Randul {i+1}: Latimea trebuie > 0.")
         if pd.isna(row.get("height")) or row["height"] <= 0:
-            errors.append(f"Rândul {i+1}: Înălțimea trebuie > 0.")
+            errors.append(f"Randul {i+1}: Inaltimea trebuie > 0.")
         if pd.isna(row.get("quantity")) or row["quantity"] < 1:
-            errors.append(f"Rândul {i+1}: Cantitatea trebuie ≥ 1.")
+            errors.append(f"Randul {i+1}: Cantitatea trebuie >= 1.")
     return errors
 
 
 def df_to_pieces(df: pd.DataFrame) -> list[Piece]:
-    """Convertește DataFrame-ul în listă de Piece."""
+    """Converteste DataFrame-ul in lista de Piece."""
     pieces = []
     for _, row in df.iterrows():
         pieces.append(Piece(
@@ -155,56 +207,56 @@ def df_to_pieces(df: pd.DataFrame) -> list[Piece]:
     return pieces
 
 
-# ---- Buton Optimizare ----
+# ---- Butoane Optimizare ----
 st.divider()
 col_opt, col_cmp = st.columns(2)
 
 with col_opt:
-    optimize_clicked = st.button("🚀 Optimizează", type="primary", use_container_width=True)
+    optimize_clicked = st.button("Optimizeaza", type="primary", use_container_width=True)
 
 with col_cmp:
-    compare_clicked = st.button("📊 Compară algoritmii", use_container_width=True)
+    compare_clicked = st.button("Compara algoritmii", use_container_width=True)
 
 
 # ---- Rezultat optimizare ----
 if optimize_clicked:
-    input_errors = validate_input(edited_df)
+    input_errors = validate_input(st.session_state.pieces_list)
     if input_errors:
         for err in input_errors:
             st.error(err)
     else:
-        pieces = df_to_pieces(edited_df)
+        pieces = df_to_pieces(st.session_state.pieces_list)
         solver = ALGORITHMS[algo_name]
 
-        with st.spinner(f"Se calculează cu {solver.name}..."):
+        with st.spinner(f"Se calculeaza cu {solver.name}..."):
             solution = solver.solve(board, pieces, kerf)
             metrics = compute_metrics(solution, board)
 
         # Indicatori
-        st.header("📊 Rezultate")
+        st.header("Rezultate")
 
         col1, col2, col3, col4, col5 = st.columns(5)
         col1.metric("Utilizare", f"{metrics.utilization_percent:.1f}%")
-        col2.metric("Deșeu", f"{metrics.waste_percent:.1f}%")
-        col3.metric("Plăci folosite", metrics.boards_used)
+        col2.metric("Deseu", f"{metrics.waste_percent:.1f}%")
+        col3.metric("Placi folosite", metrics.boards_used)
         col4.metric("Cost total", f"{metrics.total_cost:.2f}")
         col5.metric("Timp", f"{metrics.elapsed_ms:.2f} ms")
 
         # Avertisment piese neplasate
         if solution.unplaced:
             st.warning(
-                f"⚠️ {len(solution.unplaced)} piese nu au putut fi amplasate: "
+                f"{len(solution.unplaced)} piese nu au putut fi amplasate: "
                 f"{', '.join(solution.unplaced)}"
             )
 
-        # Planuri de tăiere
-        st.subheader("🪵 Planuri de tăiere")
+        # Planuri de taiere
+        st.subheader("Planuri de taiere")
         figs = plot_solution(solution, board)
         for fig in figs:
             st.pyplot(fig)
 
         # Export
-        st.subheader("💾 Export rezultate")
+        st.subheader("Export rezultate")
         col_csv, col_json, col_png = st.columns(3)
 
         # CSV export
@@ -223,7 +275,7 @@ if optimize_clicked:
 
         with col_csv:
             st.download_button(
-                "📥 Descarcă CSV",
+                "Descarca CSV",
                 data=df_export.to_csv(index=False),
                 file_name="cutting_plan.csv",
                 mime="text/csv",
@@ -245,19 +297,19 @@ if optimize_clicked:
         }
         with col_json:
             st.download_button(
-                "📥 Descarcă JSON",
+                "Descarca JSON",
                 data=json.dumps(export_json, indent=2),
                 file_name="cutting_plan.json",
                 mime="application/json",
             )
 
-        # PNG export (prima placă)
+        # PNG export (prima placa)
         if figs:
             buf = io.BytesIO()
             figs[0].savefig(buf, format="png", dpi=150, bbox_inches="tight")
             with col_png:
                 st.download_button(
-                    "📥 Descarcă PNG",
+                    "Descarca PNG",
                     data=buf.getvalue(),
                     file_name="cutting_plan.png",
                     mime="image/png",
@@ -266,23 +318,23 @@ if optimize_clicked:
 
 # ---- Comparare algoritmi ----
 if compare_clicked:
-    input_errors = validate_input(edited_df)
+    input_errors = validate_input(st.session_state.pieces_list)
     if input_errors:
         for err in input_errors:
             st.error(err)
     else:
-        pieces = df_to_pieces(edited_df)
+        pieces = df_to_pieces(st.session_state.pieces_list)
 
-        st.header("📊 Comparație algoritmi")
+        st.header("Comparatie algoritmi")
 
-        with st.spinner("Se rulează toți algoritmii..."):
+        with st.spinner("Se ruleaza toti algoritmii..."):
             results = run_benchmark(board, pieces, kerf)
 
         # Tabel comparativ
         df_cmp = benchmark_to_dataframe(results)
         st.dataframe(df_cmp, use_container_width=True, hide_index=True)
 
-        # Grafice de comparație
+        # Grafice de comparatie
         col1, col2 = st.columns(2)
         with col1:
             fig_util = plot_comparison_utilization(results)
@@ -298,11 +350,11 @@ if compare_clicked:
         # Validare
         all_valid = all(len(r["validation_errors"]) == 0 for r in results)
         if all_valid:
-            st.success("✅ Toate soluțiile au trecut validarea.")
+            st.success("Toate solutiile au trecut validarea.")
         else:
             for r in results:
                 if r["validation_errors"]:
                     st.error(
-                        f"❌ {r['algorithm']}: "
+                        f"{r['algorithm']}: "
                         + "; ".join(r["validation_errors"])
                     )
