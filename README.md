@@ -5,11 +5,12 @@ Application for optimizing the usage of MDF, PAL (chipboard) or similar flat mat
 ## Features
 
 - **4 algorithms**: NFDH, FFDH, Guillotine (Best Short Side Fit), MaxRects (Best Short Side Fit)
+- **Mixed board stock** — several board types at once (e.g. offcuts + full sheets), each with its own size, quantity (empty = unlimited) and cost; boards are used in list order
 - **Visual cutting plans** with matplotlib (color-coded pieces, rotation indicators)
 - **Algorithm comparison** — side-by-side utilization, board count, and execution time charts
 - **Kerf support** — accounts for blade width in all calculations
 - **CSV import/export** — load pieces from CSV, export cutting plans
-- **JSON & PNG export** — download results in multiple formats
+- **JSON & PNG export** — download exactly the result shown on the page (one PNG per board)
 - **Validation** — automatic correctness checking (no overlaps, no out-of-bounds pieces)
 
 ## Installation
@@ -45,18 +46,22 @@ from cutting.models import Board, Piece
 from cutting.algorithms.maxrects import MaxRectsSolver
 from cutting.metrics import compute_metrics
 
-board = Board(width=2800, height=2070)
+stock = [
+    Board(width=1200, height=800, quantity=1, label="Offcut"),          # used first
+    Board(width=2800, height=2070, quantity=0, cost_per_m2=15.0),      # 0 = unlimited
+]
 pieces = [
     Piece(id="P1", width=600, height=800, quantity=4),
     Piece(id="P2", width=400, height=300, quantity=6),
 ]
 
 solver = MaxRectsSolver()
-solution = solver.solve(board, pieces, kerf=4.0)
-metrics = compute_metrics(solution, board)
+solution = solver.solve(stock, pieces, kerf=4.0)   # a single Board also works
+metrics = compute_metrics(solution)
 
 print(f"Utilization: {metrics.utilization_percent}%")
 print(f"Boards used: {metrics.boards_used}")
+print([b.label or "full sheet" for b in solution.sheets])
 ```
 
 ## Project Structure
@@ -69,7 +74,8 @@ static/app.js             # Small script: add / remove rows in the pieces table
 cutting/
   models.py               # Dataclasses: Board, Piece, Placement, Solution
   algorithms/
-    base.py               # Common interface: BaseSolver.solve()
+    base.py               # Common steps for all solvers + BoardStock
+    shelf.py              # Shelf helpers shared by NFDH and FFDH
     nfdh.py               # Next Fit Decreasing Height
     ffdh.py               # First Fit Decreasing Height
     guillotine.py         # Guillotine (Best Short Side Fit + split rule)
@@ -82,6 +88,7 @@ tests/
   test_algorithms.py      # Parameterized tests for all solvers
   test_validation.py      # Tests for validation module
   test_metrics.py         # Tests for metrics module
+  test_plotting.py        # Tests for stable colors and figures
   test_app.py             # Tests for the web interface (FastAPI TestClient)
 docs/
   ALGORITHMS.md           # Algorithm explanations (in Romanian)

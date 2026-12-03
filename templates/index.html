@@ -9,139 +9,231 @@
 <body>
 
 <header class="topbar">
-  <h1>CutOptim2D</h1>
-  <p>Optimizarea tăierii plăcilor de MDF / PAL prin algoritmi de <strong>bin packing 2D</strong></p>
+  <div class="topbar-inner">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 32 32" aria-hidden="true">
+        <rect x="2" y="2" width="28" height="28" rx="5" fill="#2563eb"/>
+        <rect x="6" y="6" width="11" height="13" rx="1.5" fill="#bfdbfe"/>
+        <rect x="19" y="6" width="7" height="7" rx="1.5" fill="#fde68a"/>
+        <rect x="19" y="15" width="7" height="11" rx="1.5" fill="#a7f3d0"/>
+        <rect x="6" y="21" width="11" height="5" rx="1.5" fill="#fecaca"/>
+      </svg>
+      <div>
+        <h1>CutOptim2D</h1>
+        <p>Optimizarea tăierii plăcilor de MDF / PAL prin algoritmi de bin packing 2D</p>
+      </div>
+    </div>
+  </div>
 </header>
 
 {# Un singur formular pentru tot: fiecare buton trimite o valoare diferită în câmpul "action". #}
-<form method="post" action="/" enctype="multipart/form-data" class="layout" id="main-form">
+<form method="post" action="/" enctype="multipart/form-data" id="main-form">
   {# Buton invizibil: apăsarea Enter într-un câmp înseamnă "Optimizează". #}
   <button type="submit" name="action" value="optimize" class="visually-hidden" tabindex="-1">Optimizează</button>
 
-  <!-- ========== Coloana stângă: placa și algoritmul ========== -->
-  <aside class="sidebar">
-    <section class="card">
-      <h2>Placa disponibilă</h2>
-      <label>Lățime (mm)
-        <input type="number" name="board_width" value="{{ settings.board_width }}" min="1" step="any" required>
-      </label>
-      <label>Înălțime (mm)
-        <input type="number" name="board_height" value="{{ settings.board_height }}" min="1" step="any" required>
-      </label>
-      <label>Cost per m²
-        <input type="number" name="board_cost" value="{{ settings.board_cost }}" min="0" step="any">
-      </label>
-      <label>Kerf — lățimea tăieturii (mm)
-        <input type="number" name="kerf" value="{{ settings.kerf }}" min="0" step="any">
-      </label>
-    </section>
+  <div class="page">
 
-    <section class="card">
-      <h2>Algoritm</h2>
-      <select name="algorithm">
-        {% for key, label in algorithms.items() %}
-          <option value="{{ key }}" {% if key == settings.algorithm %}selected{% endif %}>{{ label }}</option>
-        {% endfor %}
-      </select>
-    </section>
-  </aside>
+    {% if errors or messages %}
+    <div class="alerts">
+      {% for err in errors %}<div class="alert alert-error">{{ err }}</div>{% endfor %}
+      {% for msg in messages %}<div class="alert alert-success">{{ msg }}</div>{% endfor %}
+    </div>
+    {% endif %}
 
-  <!-- ========== Coloana principală ========== -->
-  <main class="content">
+    <div class="layout">
+      <div class="inputs">
 
-    {% for err in errors %}<div class="alert alert-error">{{ err }}</div>{% endfor %}
-    {% for msg in messages %}<div class="alert alert-success">{{ msg }}</div>{% endfor %}
+        <!-- ========== 1. Plăcile din stoc ========== -->
+        <section class="card">
+          <div class="card-head">
+            <h2><span class="step">1</span> Plăci din stoc</h2>
+            <button type="button" class="btn btn-soft" data-add-row="stock">+ Adaugă placă</button>
+          </div>
+          <p class="hint">Plăcile se folosesc <strong>în ordinea din listă</strong>: pune resturile primele ca să fie consumate întâi.
+            Câmpul „Bucăți” gol înseamnă stoc nelimitat.</p>
 
-    <section class="card">
-      <div class="card-head">
-        <h2>Piese de decupat</h2>
-        <div class="row-actions">
-          <button type="button" class="btn" id="add-row">+ Adaugă piesă</button>
-          <button type="button" class="btn btn-ghost" id="clear-rows">Șterge tot</button>
-        </div>
+          <div class="table-wrap">
+            <table class="grid-table">
+              <thead>
+                <tr>
+                  <th>Denumire</th><th>Lățime (mm)</th><th>Înălțime (mm)</th>
+                  <th>Bucăți</th><th>Cost / m²</th><th></th>
+                </tr>
+              </thead>
+              <tbody id="stock-body">
+                {% for row in stock_rows %}
+                <tr>
+                  <td><input type="text" name="stock_label" value="{{ row.label }}" placeholder="ex: PAL Alb"></td>
+                  <td><input type="number" name="stock_width" value="{{ row.width }}" min="1" step="any"></td>
+                  <td><input type="number" name="stock_height" value="{{ row.height }}" min="1" step="any"></td>
+                  <td><input type="number" name="stock_quantity" value="{{ row.quantity }}" min="0" step="1" placeholder="∞" class="w-small"></td>
+                  <td><input type="number" name="stock_cost" value="{{ row.cost }}" min="0" step="any" class="w-small"></td>
+                  <td><button type="button" class="btn-icon remove-row" title="Șterge rândul" aria-label="Șterge rândul">✕</button></td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          <p class="empty" data-empty-for="stock" {% if stock_rows %}hidden{% endif %}>Niciun tip de placă. Adaugă cel puțin unul.</p>
+        </section>
+
+        <!-- ========== 2. Piesele ========== -->
+        <section class="card">
+          <div class="card-head">
+            <h2><span class="step">2</span> Piese de decupat</h2>
+            <div class="row-actions">
+              <button type="button" class="btn btn-soft" data-add-row="piece">+ Adaugă piesă</button>
+              <button type="button" class="btn btn-ghost" data-clear="piece">Șterge tot</button>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table class="grid-table">
+              <thead>
+                <tr>
+                  <th>ID</th><th>Denumire</th><th>Lățime (mm)</th><th>Înălțime (mm)</th>
+                  <th>Bucăți</th><th>Rotire</th><th></th>
+                </tr>
+              </thead>
+              <tbody id="piece-body">
+                {% for row in rows %}
+                <tr>
+                  <td><input type="text" name="piece_id" value="{{ row.id }}" class="w-id"></td>
+                  <td><input type="text" name="piece_label" value="{{ row.label }}"></td>
+                  <td><input type="number" name="piece_width" value="{{ row.width }}" min="1" step="any"></td>
+                  <td><input type="number" name="piece_height" value="{{ row.height }}" min="1" step="any"></td>
+                  <td><input type="number" name="piece_quantity" value="{{ row.quantity }}" min="1" step="1" class="w-small"></td>
+                  <td>
+                    <select name="piece_can_rotate">
+                      <option value="1" {% if row.can_rotate %}selected{% endif %}>Da</option>
+                      <option value="0" {% if not row.can_rotate %}selected{% endif %}>Nu</option>
+                    </select>
+                  </td>
+                  <td><button type="button" class="btn-icon remove-row" title="Șterge rândul" aria-label="Șterge rândul">✕</button></td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          <p class="empty" data-empty-for="piece" {% if rows %}hidden{% endif %}>Nicio piesă adăugată momentan.</p>
+
+          <details class="csv-box">
+            <summary>Încarcă piese din CSV</summary>
+            <p class="hint">Coloane: <code>id</code>, <code>width</code>, <code>height</code>, <code>quantity</code>,
+              opțional <code>can_rotate</code> și <code>label</code>. Piesele din tabel vor fi înlocuite.</p>
+            <div class="csv-row">
+              <input type="file" name="csv_file" accept=".csv">
+              <button type="submit" name="action" value="upload" class="btn" formnovalidate>Încarcă CSV</button>
+            </div>
+          </details>
+        </section>
       </div>
 
-      <div class="table-wrap">
-        <table class="pieces">
-          <thead>
-            <tr>
-              <th>ID</th><th>Etichetă</th><th>Lățime (mm)</th><th>Înălțime (mm)</th>
-              <th>Bucăți</th><th>Rotire</th><th></th>
-            </tr>
-          </thead>
-          <tbody id="pieces-body">
-            {% for row in rows %}
-            <tr>
-              <td><input type="text" name="piece_id" value="{{ row.id }}" class="w-id"></td>
-              <td><input type="text" name="piece_label" value="{{ row.label }}"></td>
-              <td><input type="number" name="piece_width" value="{{ row.width }}" min="1" step="any"></td>
-              <td><input type="number" name="piece_height" value="{{ row.height }}" min="1" step="any"></td>
-              <td><input type="number" name="piece_quantity" value="{{ row.quantity }}" min="1" step="1" class="w-qty"></td>
-              <td>
-                <select name="piece_can_rotate">
-                  <option value="1" {% if row.can_rotate %}selected{% endif %}>Da</option>
-                  <option value="0" {% if not row.can_rotate %}selected{% endif %}>Nu</option>
-                </select>
-              </td>
-              <td><button type="button" class="btn-icon remove-row" title="Șterge rândul">✕</button></td>
-            </tr>
+      <!-- ========== 3. Setări și butoane ========== -->
+      <aside class="settings">
+        <section class="card sticky">
+          <h2><span class="step">3</span> Setări</h2>
+
+          <label class="field">Kerf — lățimea tăieturii (mm)
+            <input type="number" name="kerf" value="{{ settings.kerf }}" min="0" step="any">
+          </label>
+
+          <fieldset class="algos">
+            <legend>Algoritm</legend>
+            {% for key, info in algorithms.items() %}
+            <label class="algo">
+              <input type="radio" name="algorithm" value="{{ key }}" {% if key == settings.algorithm %}checked{% endif %}>
+              <span class="algo-body">
+                <span class="algo-name">{{ info[0] }} <small>{{ info[1] }}</small></span>
+                <span class="algo-desc">{{ info[2] }}</span>
+              </span>
+            </label>
             {% endfor %}
-          </tbody>
-        </table>
-      </div>
-      <p class="hint" id="empty-hint" {% if rows %}hidden{% endif %}>Nicio piesă adăugată momentan.</p>
+          </fieldset>
 
-      <details class="csv-box">
-        <summary>Încarcă piese din CSV</summary>
-        <p class="hint">Coloane: <code>id</code>, <code>width</code>, <code>height</code>, <code>quantity</code>,
-          opțional <code>can_rotate</code> și <code>label</code>. Piesele din tabel vor fi înlocuite.</p>
-        <div class="csv-row">
-          <input type="file" name="csv_file" accept=".csv">
-          <button type="submit" name="action" value="upload" class="btn" formnovalidate>Încarcă CSV</button>
-        </div>
-      </details>
-    </section>
+          <div class="summary" id="summary" aria-live="polite"></div>
 
-    <div class="main-actions">
-      <button type="submit" name="action" value="optimize" class="btn btn-primary btn-lg">Optimizează</button>
-      <button type="submit" name="action" value="compare" class="btn btn-lg">Compară algoritmii</button>
+          <div class="main-actions">
+            <button type="submit" name="action" value="optimize" class="btn btn-primary btn-lg">Optimizează</button>
+            <button type="submit" name="action" value="compare" class="btn btn-lg">Compară algoritmii</button>
+          </div>
+        </section>
+      </aside>
     </div>
 
     <!-- ========== Rezultatul optimizării ========== -->
     {% if result %}
-    <section class="card" id="rezultate">
-      <h2>Rezultate — {{ result.algorithm }}</h2>
+    {% set m = result.metrics %}
+    <section class="results" id="rezultate">
+      <div class="results-head">
+        <div>
+          <p class="eyebrow">Rezultat</p>
+          <h2>{{ algorithms[settings.algorithm][0] }} <span class="muted">· {{ algorithms[settings.algorithm][1] }}</span></h2>
+        </div>
+        <div class="downloads">
+          <a class="btn btn-soft" download="plan_taiere.csv" href="data:text/csv;base64,{{ result.csv_b64 }}">⤓ CSV</a>
+          <a class="btn btn-soft" download="plan_taiere.json" href="data:application/json;base64,{{ result.json_b64 }}">⤓ JSON</a>
+        </div>
+      </div>
 
       <div class="metrics">
-        <div class="metric"><span>Utilizare</span><strong>{{ "%.1f"|format(result.metrics.utilization_percent) }}%</strong></div>
-        <div class="metric"><span>Deșeu</span><strong>{{ "%.1f"|format(result.metrics.waste_percent) }}%</strong></div>
-        <div class="metric"><span>Deșeu (m²)</span><strong>{{ "%.2f"|format(result.metrics.waste_area_mm2 / 1000000) }}</strong></div>
-        <div class="metric"><span>Plăci folosite</span><strong>{{ result.metrics.boards_used }}</strong></div>
-        <div class="metric"><span>Cost total</span><strong>{{ "%.2f"|format(result.metrics.total_cost) }}</strong></div>
-        <div class="metric"><span>Timp</span><strong>{{ "%.2f"|format(result.metrics.elapsed_ms) }} ms</strong></div>
+        <div class="metric metric-main">
+          <span>Utilizare</span>
+          <strong>{{ "%.1f"|format(m.utilization_percent) }}%</strong>
+          <div class="bar"><div style="width: {{ m.utilization_percent }}%"></div></div>
+        </div>
+        <div class="metric"><span>Deșeu</span><strong>{{ "%.1f"|format(m.waste_percent) }}%</strong>
+          <small>{{ "%.2f"|format(m.waste_area_mm2 / 1000000) }} m²</small></div>
+        <div class="metric"><span>Plăci folosite</span><strong>{{ m.boards_used }}</strong></div>
+        <div class="metric"><span>Cost total</span><strong>{{ "%.2f"|format(m.total_cost) }}</strong></div>
+        <div class="metric"><span>Timp de calcul</span><strong>{{ "%.2f"|format(m.elapsed_ms) }}<small> ms</small></strong></div>
       </div>
 
       {% if result.unplaced %}
       <div class="alert alert-warning">
-        {{ result.unplaced|length }} piese nu au putut fi amplasate: {{ result.unplaced|join(", ") }}
+        <strong>{{ m.unplaced_count }} piese nu au putut fi amplasate</strong> (nu încap pe nicio placă rămasă în stoc):
+        <div class="chips">
+          {% for u in result.unplaced %}<span class="chip">{{ u.id }} · {{ u.label }} × {{ u.count }}</span>{% endfor %}
+        </div>
       </div>
       {% endif %}
 
-      <div class="export">
-        <span>Export:</span>
-        <button type="submit" name="action" value="export_csv" class="btn btn-small">Descarcă CSV</button>
-        <button type="submit" name="action" value="export_json" class="btn btn-small">Descarcă JSON</button>
+      <div class="card">
+        <h3>Consum din stoc</h3>
+        <div class="table-wrap">
+          <table class="data">
+            <thead><tr><th>Placă</th><th>Dimensiuni (mm)</th><th class="num">Folosite</th><th class="num">În stoc</th><th class="num">Cost</th></tr></thead>
+            <tbody>
+              {% for s in result.stock_usage %}
+              <tr class="{% if not s.used %}dim{% endif %}">
+                <td>{{ s.name }}</td><td>{{ s.size }}</td>
+                <td class="num">{{ s.used }}</td><td class="num">{{ s.available }}</td>
+                <td class="num">{{ "%.2f"|format(s.cost) }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
       </div>
 
-      <h3>Planuri de tăiere</h3>
+      <div class="boards-head">
+        <h3>Planuri de tăiere</h3>
+        <span class="legend"><span class="swatch hatched"></span> piesă rotită</span>
+      </div>
       <div class="boards">
         {% for b in result.boards %}
-        <figure class="board">
-          <img src="data:image/png;base64,{{ b.image }}" alt="Planul de tăiere pentru placa {{ loop.index }}">
+        <figure class="board card">
           <figcaption>
-            <span>Placa {{ loop.index }} · {{ b.pieces }} piese · utilizare {{ "%.1f"|format(b.utilization) }}%</span>
-            <button type="submit" name="action" value="png_{{ loop.index0 }}" class="btn btn-small">PNG</button>
+            <div>
+              <strong>#{{ b.number }} {{ b.name }}</strong>
+              <span class="muted">{{ b.size }} · {{ b.pieces }} piese</span>
+            </div>
+            <span class="pill {% if b.utilization >= 75 %}pill-good{% elif b.utilization >= 50 %}pill-mid{% else %}pill-low{% endif %}">
+              {{ "%.1f"|format(b.utilization) }}%
+            </span>
           </figcaption>
+          <img src="data:image/png;base64,{{ b.image }}" alt="Planul de tăiere pentru placa {{ b.number }}" loading="lazy">
+          <a class="btn btn-small btn-soft" download="placa_{{ b.number }}.png" href="data:image/png;base64,{{ b.image }}">⤓ PNG</a>
         </figure>
         {% endfor %}
       </div>
@@ -150,50 +242,84 @@
 
     <!-- ========== Comparația algoritmilor ========== -->
     {% if comparison %}
-    <section class="card" id="rezultate">
-      <h2>Comparație algoritmi</h2>
-      <div class="table-wrap">
-        <table class="data">
-          <thead><tr>{% for col in comparison.columns %}<th>{{ col }}</th>{% endfor %}</tr></thead>
-          <tbody>
-            {% for row in comparison.rows %}
-            <tr>{% for value in row %}<td>{{ value }}</td>{% endfor %}</tr>
-            {% endfor %}
-          </tbody>
-        </table>
+    <section class="results" id="rezultate">
+      <div class="results-head">
+        <div>
+          <p class="eyebrow">Comparație</p>
+          <h2>Toți algoritmii, pe aceleași date</h2>
+        </div>
       </div>
 
-      {% if comparison.validation_errors %}
-        {% for err in comparison.validation_errors %}<div class="alert alert-error">{{ err }}</div>{% endfor %}
-      {% else %}
-        <div class="alert alert-success">Toate soluțiile au trecut validarea.</div>
-      {% endif %}
+      <div class="card">
+        <div class="table-wrap">
+          <table class="data">
+            <thead>
+              <tr>
+                <th>Algoritm</th><th class="num">Utilizare</th><th class="num">Deșeu (m²)</th>
+                <th class="num">Plăci</th><th class="num">Cost</th><th class="num">Timp (ms)</th>
+                <th class="num">Neplasate</th><th>Validare</th><th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for r in comparison.rows %}
+              <tr class="{% if r.best %}best{% endif %}">
+                <td><strong>{{ r.name }}</strong>{% if r.best %} <span class="badge">Cel mai bun</span>{% endif %}</td>
+                <td class="num">{{ "%.1f"|format(r.utilization) }}%</td>
+                <td class="num">{{ "%.2f"|format(r.waste_m2) }}</td>
+                <td class="num">{{ r.boards }}</td>
+                <td class="num">{{ "%.2f"|format(r.cost) }}</td>
+                <td class="num">{{ "%.2f"|format(r.time_ms) }}</td>
+                <td class="num">{{ r.unplaced }}</td>
+                <td>{% if r.errors %}<span class="status status-bad" title="{{ r.errors|join('; ') }}">✕ {{ r.errors|length }} erori</span>{% else %}<span class="status status-ok">✓ corect</span>{% endif %}</td>
+                <td><button type="submit" name="action" value="optimize:{{ r.key }}" class="btn btn-small btn-soft">Vezi planul</button></td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <p class="hint">„Cel mai bun” = cele mai puține piese neplasate, apoi costul cel mai mic, apoi cele mai puține plăci.</p>
+      </div>
+
+      {% for r in comparison.rows if r.errors %}
+        <div class="alert alert-error">{{ r.name }}: {{ r.errors|join("; ") }}</div>
+      {% endfor %}
 
       <div class="charts">
         {% for chart in comparison.charts %}
-        <img src="data:image/png;base64,{{ chart }}" alt="Grafic de comparație {{ loop.index }}">
+        <div class="card chart"><img src="data:image/png;base64,{{ chart }}" alt="Grafic de comparație {{ loop.index }}" loading="lazy"></div>
         {% endfor %}
       </div>
     </section>
     {% endif %}
-  </main>
+  </div>
 </form>
 
-{# Șablon pentru un rând nou, folosit de app.js la "Adaugă piesă". #}
-<template id="row-template">
+{# Șabloane pentru rânduri noi, folosite de app.js la "Adaugă". #}
+<template id="stock-template">
+  <tr>
+    <td><input type="text" name="stock_label" placeholder="ex: PAL Alb"></td>
+    <td><input type="number" name="stock_width" value="2800" min="1" step="any"></td>
+    <td><input type="number" name="stock_height" value="2070" min="1" step="any"></td>
+    <td><input type="number" name="stock_quantity" min="0" step="1" placeholder="∞" class="w-small"></td>
+    <td><input type="number" name="stock_cost" value="0" min="0" step="any" class="w-small"></td>
+    <td><button type="button" class="btn-icon remove-row" title="Șterge rândul" aria-label="Șterge rândul">✕</button></td>
+  </tr>
+</template>
+
+<template id="piece-template">
   <tr>
     <td><input type="text" name="piece_id" class="w-id"></td>
     <td><input type="text" name="piece_label"></td>
     <td><input type="number" name="piece_width" value="500" min="1" step="any"></td>
     <td><input type="number" name="piece_height" value="400" min="1" step="any"></td>
-    <td><input type="number" name="piece_quantity" value="1" min="1" step="1" class="w-qty"></td>
+    <td><input type="number" name="piece_quantity" value="1" min="1" step="1" class="w-small"></td>
     <td>
       <select name="piece_can_rotate">
         <option value="1" selected>Da</option>
         <option value="0">Nu</option>
       </select>
     </td>
-    <td><button type="button" class="btn-icon remove-row" title="Șterge rândul">✕</button></td>
+    <td><button type="button" class="btn-icon remove-row" title="Șterge rândul" aria-label="Șterge rândul">✕</button></td>
   </tr>
 </template>
 

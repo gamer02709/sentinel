@@ -2,6 +2,7 @@
 Validarea corectitudinii unei soluții de tăiere.
 
 Verifică:
+0. Plăcile folosite provin din stoc și nu se depășește cantitatea disponibilă.
 1. Nicio piesă nu iese din limitele plăcii.
 2. Nicio suprapunere între piese de pe aceeași placă.
 3. Toate piesele apar fie plasate, fie în lista unplaced.
@@ -10,7 +11,7 @@ Verifică:
 
 from __future__ import annotations
 
-from .models import Board, Piece, Placement, Solution
+from .models import Board, Piece, Placement, Solution, as_board_list
 
 
 class ValidationError(Exception):
@@ -19,7 +20,7 @@ class ValidationError(Exception):
 
 def validate_solution(
     solution: Solution,
-    board: Board,
+    boards: Board | list[Board],
     pieces: list[Piece],
     kerf: float = 0.0,
 ) -> list[str]:
@@ -27,7 +28,7 @@ def validate_solution(
 
     Args:
         solution: soluția de validat.
-        board: placa folosită (toate identice).
+        boards: placa sau lista tipurilor de plăci din stoc.
         pieces: lista de piese cerute.
         kerf: lățimea tăieturii (mm).
 
@@ -35,6 +36,19 @@ def validate_solution(
         O listă de mesaje de eroare. Lista goală = soluție corectă.
     """
     errors: list[str] = []
+    stock = as_board_list(boards)
+
+    # 0. Plăcile folosite trebuie să fie din stoc, fără a depăși cantitatea
+    for sheet in solution.sheets:
+        if not any(sheet is b for b in stock):
+            errors.append(f"Placa {sheet.display_name()} nu face parte din stoc.")
+    for b in stock:
+        used = sum(1 for sheet in solution.sheets if sheet is b)
+        if b.quantity > 0 and used > b.quantity:
+            errors.append(
+                f"Din placa {b.display_name()} s-au folosit {used} bucăți, "
+                f"dar în stoc sunt doar {b.quantity}."
+            )
 
     # 1. Verificăm că nicio piesă nu iese din placă
     for p in solution.placements:
@@ -45,6 +59,7 @@ def validate_solution(
             )
             continue
 
+        board = solution.sheets[p.board_index]
         if p.x < -1e-9 or p.y < -1e-9:
             errors.append(
                 f"Piesa {p.piece_id} are coordonate negative: ({p.x}, {p.y})."
@@ -61,6 +76,12 @@ def validate_solution(
                 f"Piesa {p.piece_id} depășește înălțimea plăcii: "
                 f"y={p.y} + h={p.height} = {p.y + p.height} > {board.height}."
             )
+
+    # 1b. Nicio placă folosită nu are voie să fie goală
+    used_indexes = {p.board_index for p in solution.placements}
+    for idx in range(solution.boards_used):
+        if idx not in used_indexes:
+            errors.append(f"Placa {idx + 1} este numărată ca folosită, dar e goală.")
 
     # 2. Verificăm suprapunerile (pe aceeași placă)
     by_board: dict[int, list[Placement]] = {}

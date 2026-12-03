@@ -8,7 +8,8 @@ Ideea:
 3. Când o piesă e plasată, dreptunghiul liber e împărțit în DOUĂ
    prin tăieturi guillotine (tăieturi de la margine la margine):
    - Regula de split: împarte pe axa pe care rămâne mai puțin spațiu.
-4. Piesele prea mari merg în `unplaced`.
+4. Dacă piesa nu încape pe nicio placă începută, se ia o placă nouă din stoc;
+   dacă nu încape pe nicio placă din stoc, merge în `unplaced`.
 
 Avantaje: Tăieturile sunt realizabile practic (guillotine = de la o margine la alta).
 Dezavantaje: Spațiul e fragmentat de tăieturile drepte.
@@ -16,11 +17,10 @@ Dezavantaje: Spațiul e fragmentat de tăieturile drepte.
 
 from __future__ import annotations
 
-import time
 from dataclasses import dataclass
 
-from ..models import Board, Piece, Placement, Solution
-from .base import BaseSolver
+from ..models import Board, Piece, Placement
+from .base import BaseSolver, orientations
 
 
 @dataclass
@@ -38,97 +38,35 @@ class GuillotineSolver(BaseSolver):
 
     name = "Guillotine"
 
-    def solve(
-        self,
-        board: Board,
-        pieces: list[Piece],
-        kerf: float = 0.0,
-    ) -> Solution:
-        """Rezolvă problema de tăiere 2D cu algoritmul Guillotine."""
-        start = time.perf_counter()
+    @staticmethod
+    def sort_key(piece: Piece) -> float:
+        """Descrescător după arie (piesele mari primele)."""
+        return piece.width * piece.height
 
-        # Pas 1: Expandăm piesele
-        all_pieces = self._expand_pieces(pieces)
+    def _new_sheet_state(self, board: Board) -> list[_FreeRect]:
+        """Placa goală = un singur dreptunghi liber, cât toată placa."""
+        return [_FreeRect(x=0, y=0, width=board.width, height=board.height)]
 
-        # Pas 2: Sortăm descrescător după arie (piesele mari primele)
-        all_pieces.sort(key=lambda p: p.width * p.height, reverse=True)
+    def _place_on_sheet(
+        self, piece: Piece, board: Board, free_rects: list[_FreeRect],
+        sheet_index: int, kerf: float,
+    ) -> Placement | None:
+        """Pune piesa în cel mai potrivit dreptunghi liber, apoi îl taie în două."""
+        result = self._find_best_fit(piece, free_rects, kerf)
+        if result is None:
+            return None
 
-        placements: list[Placement] = []
-        unplaced: list[str] = []
-
-        # Lista de dreptunghiuri libere per placă
-        boards_free: list[list[_FreeRect]] = [
-            [_FreeRect(x=0, y=0, width=board.width, height=board.height)]
-        ]
-
-        for piece in all_pieces:
-            placed = False
-
-            # Caută cel mai bun dreptunghi liber pe toate plăcile
-            for board_idx, free_rects in enumerate(boards_free):
-                result = self._find_best_fit(piece, free_rects, kerf)
-                if result is not None:
-                    rect_idx, pw, ph, rotated = result
-                    rect = free_rects[rect_idx]
-
-                    placements.append(Placement(
-                        piece_id=piece.id,
-                        board_index=board_idx,
-                        x=rect.x,
-                        y=rect.y,
-                        width=pw,
-                        height=ph,
-                        rotated=rotated,
-                    ))
-
-                    # Split guillotine
-                    new_rects = self._guillotine_split(rect, pw, ph, kerf)
-                    free_rects.pop(rect_idx)
-                    free_rects.extend(new_rects)
-
-                    placed = True
-                    break
-
-            if not placed:
-                # Placă nouă
-                new_free = [
-                    _FreeRect(x=0, y=0, width=board.width, height=board.height)
-                ]
-                result = self._find_best_fit(piece, new_free, kerf)
-                if result is not None:
-                    rect_idx, pw, ph, rotated = result
-                    rect = new_free[rect_idx]
-
-                    boards_free.append(new_free)
-                    board_idx = len(boards_free) - 1
-
-                    placements.append(Placement(
-                        piece_id=piece.id,
-                        board_index=board_idx,
-                        x=rect.x,
-                        y=rect.y,
-                        width=pw,
-                        height=ph,
-                        rotated=rotated,
-                    ))
-
-                    new_rects = self._guillotine_split(rect, pw, ph, kerf)
-                    new_free.pop(rect_idx)
-                    new_free.extend(new_rects)
-
-                    placed = True
-
-            if not placed:
-                unplaced.append(piece.id)
-
-        elapsed = (time.perf_counter() - start) * 1000
-
-        return Solution(
-            placements=placements,
-            unplaced=unplaced,
-            boards_used=len(boards_free),
-            algorithm_name=self.name,
-            elapsed_ms=elapsed,
+        rect_idx, pw, ph, rotated = result
+        rect = free_rects.pop(rect_idx)
+        free_rects.extend(self._guillotine_split(rect, pw, ph, kerf))
+        return Placement(
+            piece_id=piece.id,
+            board_index=sheet_index,
+            x=rect.x,
+            y=rect.y,
+            width=pw,
+            height=ph,
+            rotated=rotated,
         )
 
     def _find_best_fit(
@@ -147,12 +85,8 @@ class GuillotineSolver(BaseSolver):
         best_ph = 0.0
         best_rotated = False
 
-        candidates = [(piece.width, piece.height, False)]
-        if piece.can_rotate:
-            candidates.append((piece.height, piece.width, True))
-
         for i, rect in enumerate(free_rects):
-            for pw, ph, rotated in candidates:
+            for pw, ph, rotated in orientations(piece):
                 if pw <= rect.width + 1e-9 and ph <= rect.height + 1e-9:
                     # Calculăm latura scurtă rămasă
                     leftover_w = rect.width - pw

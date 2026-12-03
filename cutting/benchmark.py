@@ -60,7 +60,7 @@ def generate_test_pieces(
 
 
 def run_benchmark(
-    board: Board,
+    boards: Board | list[Board],
     pieces: list[Piece],
     kerf: float = 0.0,
     solvers: list | None = None,
@@ -68,7 +68,7 @@ def run_benchmark(
     """Rulează toți algoritmii pe aceleași date și returnează rezultatele.
 
     Args:
-        board: placa de tăiere.
+        boards: placa sau lista tipurilor de plăci din stoc.
         pieces: piesele de decupat.
         kerf: lățimea tăieturii (mm).
         solvers: lista de solvere (implicit: toate).
@@ -85,9 +85,9 @@ def run_benchmark(
 
     results = []
     for solver in solvers:
-        solution = solver.solve(board, pieces, kerf)
-        metrics = compute_metrics(solution, board)
-        errors = validate_solution(solution, board, pieces, kerf)
+        solution = solver.solve(boards, pieces, kerf)
+        metrics = compute_metrics(solution)
+        errors = validate_solution(solution, boards, pieces, kerf)
 
         results.append({
             "algorithm": solver.name,
@@ -115,7 +115,7 @@ def benchmark_to_dataframe(results: list[dict]) -> pd.DataFrame:
             "Algoritm": r["algorithm"],
             "Utilizare (%)": m.utilization_percent,
             "Deșeu (%)": m.waste_percent,
-            "Deșeu (mm²)": m.waste_area_mm2,
+            "Deșeu (m²)": round(m.waste_area_mm2 / 1_000_000, 2),
             "Plăci folosite": m.boards_used,
             "Cost total": m.total_cost,
             "Timp (ms)": m.elapsed_ms,
@@ -144,5 +144,14 @@ BENCHMARK_CONFIGS = [
         "board": Board(width=2800, height=2070, cost_per_m2=15.0),
         "pieces_args": {"n": 10, "min_size": 200, "max_size": 800, "seed": 3},
         "kerf": 3.5,
+    },
+    {
+        "name": "Stoc mixt (plăci de mărimi diferite)",
+        "board": [
+            Board(width=1200, height=800, quantity=2, cost_per_m2=10.0, label="Rest"),
+            Board(width=2800, height=2070, quantity=0, cost_per_m2=15.0, label="PAL"),
+        ],
+        "pieces_args": {"n": 12, "min_size": 150, "max_size": 700, "seed": 4},
+        "kerf": 4.0,
     },
 ]

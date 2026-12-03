@@ -50,7 +50,9 @@ Construiești TOT proiectul: algoritmi, indicatori, vizualizare și interfață.
 
 &#x20;     algorithms/
 
-&#x20;       base.py             # interfața comună: solve(boards, pieces, kerf) -> Solution
+&#x20;       base.py             # pașii comuni + BoardStock: solve(boards, pieces, kerf) -> Solution
+
+&#x20;       shelf.py            # rafturi, folosite de NFDH și FFDH
 
 &#x20;       nfdh.py             # Next Fit Decreasing Height (baza)
 
@@ -82,7 +84,9 @@ Construiești TOT proiectul: algoritmi, indicatori, vizualizare și interfață.
 
 \- Unitate: milimetri. Origine: stânga-sus a plăcii, x spre dreapta, y în jos.
 
-\- Piesă: id, width, height, quantity, can\_rotate. Placă: width, height, quantity, cost\_per\_m2.
+\- Piesă: id, width, height, quantity, can\_rotate. Placă: width, height, quantity (0 = nelimitat), cost\_per\_m2, label.
+
+\- Stocul poate avea mai multe tipuri de plăci; se folosesc în ordinea listei (primul tip care mai are bucăți și pe care încape piesa). `Solution.sheets[i]` = tipul plăcii cu `board\_index == i`. Nu se deschid plăci goale.
 
 \- Kerf (lățimea tăieturii, mm) se ia în calcul la amplasare.
 
@@ -128,9 +132,9 @@ Construiești TOT proiectul: algoritmi, indicatori, vizualizare și interfață.
 
 \## Interfață (FastAPI + HTML/CSS)
 
-\- Un singur formular HTML (POST /); butonul apăsat trimite câmpul `action` (optimize, compare, upload, export\_csv, export\_json, png\_N).
+\- Un singur formular HTML (POST /); butonul apăsat trimite câmpul `action` (optimize, optimize:<algoritm>, compare, upload).
 
-\- Tabel editabil pentru piese (rânduri adăugate/șterse din JS); încărcare piese din CSV.
+\- Tabele editabile pentru stocul de plăci și pentru piese (rânduri adăugate/șterse din JS); încărcare piese din CSV.
 
 \- Câmpuri pentru kerf, algoritm (selectbox) și buton "Optimizează".
 
@@ -140,7 +144,7 @@ Construiești TOT proiectul: algoritmi, indicatori, vizualizare și interfață.
 
 \- Validare input cu mesaje clare (valori > 0, câmpuri completate), fără excepții necontrolate în UI.
 
-\- Export rezultat în CSV/JSON și descărcare PNG a planului de tăiere.
+\- Export rezultat în CSV/JSON și PNG pentru fiecare placă, ca linkuri `data:` în pagină (conțin exact rezultatul afișat, nu se recalculează).
 
 
 

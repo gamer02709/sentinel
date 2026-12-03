@@ -4,6 +4,30 @@ Acest document explică fiecare algoritm implementat în aplicație, cu ideea de
 
 ---
 
+## 0. Ce au în comun toți algoritmii (și cum se folosește stocul de plăci)
+
+Toți cei 4 algoritmi urmează aceiași pași (codul comun este în `cutting/algorithms/base.py`):
+
+1. **Expandare**: o piesă cu cantitatea 3 devine 3 piese separate (`P1_0`, `P1_1`, `P1_2`).
+2. **Sortare** descrescătoare — după înălțime (NFDH, FFDH) sau după arie (Guillotine, MaxRects).
+3. Fiecare piesă se încearcă pe **plăcile deja începute** (NFDH: doar pe ultima; ceilalți: pe toate, în ordine).
+4. Dacă nu încape nicăieri, se ia o **placă nouă din stoc**: primul tip din listă care mai are bucăți și pe care piesa încape.
+5. Dacă nu există nicio placă potrivită, piesa ajunge în lista **`unplaced`** (nu se pierde).
+
+Algoritmii diferă doar prin pasul 2 (criteriul de sortare) și prin felul în care așază o piesă pe o placă începută (pasul 3).
+
+### Stocul de plăci
+
+Utilizatorul poate da **mai multe tipuri de plăci** deodată, fiecare cu dimensiuni, cantitate și cost proprii
+(ex: un rest de PAL de 1200×800, 1 bucată, plus plăci întregi de 2800×2070, nelimitat). Cantitatea 0 / gol = nelimitat.
+
+- Plăcile se iau **în ordinea din listă** → dacă resturile sunt puse primele, ele sunt consumate întâi.
+- O piesă care nu încape pe primul tip (prea mare) trece direct la următorul tip pe care încape.
+- O placă se ia din stoc **doar când se pune o piesă pe ea**, deci nu apar niciodată plăci goale.
+- Utilizarea și costul se calculează placă cu placă, pentru că plăcile pot avea mărimi și prețuri diferite.
+
+---
+
 ## 1. NFDH — Next Fit Decreasing Height
 
 ### Ideea
@@ -15,7 +39,7 @@ Cel mai simplu algoritm de tip „shelf" (raft). Piesele sunt plasate pe rafturi
 3. Pentru fiecare piesă:
    - Dacă încape pe raftul curent (pe lățime) → o plasează acolo.
    - Dacă nu încape → creează un raft nou sub cel curent.
-   - Dacă nu încape nici pe un raft nou → trece la o placă nouă.
+   - Dacă nu încape nici pe un raft nou → trece la o placă nouă din stoc.
    - Dacă e prea mare pentru orice placă → o pune în `unplaced`.
 
 ### Exemplu
@@ -47,7 +71,7 @@ Variantă îmbunătățită a NFDH. Diferența: pentru fiecare piesă, caută pe
 2. Pentru fiecare piesă:
    - Scanează toate rafturile existente și o pune pe primul care are loc.
    - Dacă nu încape pe niciun raft → creează unul nou.
-   - Dacă placa e plină → placă nouă.
+   - Dacă placa e plină → placă nouă din stoc.
 
 ### Exemplu
 Placă 100×100, piese: 60×40, 50×40, 30×40
@@ -80,7 +104,7 @@ Algoritm bazat pe **tăieturi guillotine** — tăieturi drepte, de la o margine
    - Caută dreptunghiul liber cu cel mai bun fit (**Best Short Side Fit** — minimizează latura scurtă rămasă).
    - Plasează piesa în colțul stânga-sus al dreptunghiului.
    - **Split**: împarte dreptunghiul liber în 2 pe axa cu mai mult spațiu rămas.
-4. Dacă piesa nu încape pe niciun dreptunghi → placă nouă sau `unplaced`.
+4. Dacă piesa nu încape pe niciun dreptunghi → placă nouă din stoc sau `unplaced`.
 
 ### Regulă de split (Shorter Remaining Axis)
 ```
@@ -158,7 +182,7 @@ R1 și R2 se suprapun! Asta e ok la MaxRects.
 |----------|------|------|------------|----------|
 | Complexitate | O(n log n) | O(n² · s) | O(n · r) | O(n · r²) |
 | Utilizare tipică | 60-75% | 70-80% | 75-85% | 80-95% |
-| Tăieturi guillotine | ❌ (shelf) | ❌ (shelf) | ✅ Da | ❌ Nu neapărat |
+| Tăieturi guillotine | ✅ Da (în 2 etape: rafturi, apoi piese) | ✅ Da (în 2 etape) | ✅ Da | ❌ Nu neapărat |
 | Simplitate | ⭐⭐⭐ | ⭐⭐⭐ | ⭐⭐ | ⭐ |
 | Recomandare | Prototipare | Producție simplă | Producție reală | Producție optimizată |
 

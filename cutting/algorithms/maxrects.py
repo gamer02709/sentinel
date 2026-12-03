@@ -18,11 +18,10 @@ Dezavantaje: Mai lent (O(n²) per plasare), tăieturile nu sunt neapărat guillo
 
 from __future__ import annotations
 
-import time
 from dataclasses import dataclass
 
-from ..models import Board, Piece, Placement, Solution
-from .base import BaseSolver
+from ..models import Board, Piece, Placement
+from .base import BaseSolver, orientations
 
 
 @dataclass
@@ -40,99 +39,41 @@ class MaxRectsSolver(BaseSolver):
 
     name = "MaxRects"
 
-    def solve(
-        self,
-        board: Board,
-        pieces: list[Piece],
-        kerf: float = 0.0,
-    ) -> Solution:
-        """Rezolvă problema de tăiere 2D cu algoritmul MaxRects."""
-        start = time.perf_counter()
+    @staticmethod
+    def sort_key(piece: Piece) -> float:
+        """Descrescător după arie (piesele mari primele)."""
+        return piece.width * piece.height
 
-        # Pas 1: Expandăm piesele
-        all_pieces = self._expand_pieces(pieces)
+    def _new_sheet_state(self, board: Board) -> list[_FreeRect]:
+        """Placa goală = un singur dreptunghi liber, cât toată placa."""
+        return [_FreeRect(x=0, y=0, width=board.width, height=board.height)]
 
-        # Pas 2: Sortăm descrescător după arie
-        all_pieces.sort(key=lambda p: p.width * p.height, reverse=True)
+    def _place_on_sheet(
+        self, piece: Piece, board: Board, free_rects: list[_FreeRect],
+        sheet_index: int, kerf: float,
+    ) -> Placement | None:
+        """Pune piesa în cel mai potrivit dreptunghi liber și actualizează lista."""
+        result = self._find_best_fit(piece, free_rects)
+        if result is None:
+            return None
 
-        placements: list[Placement] = []
-        unplaced: list[str] = []
+        rect_idx, pw, ph, rotated = result
+        rect = free_rects[rect_idx]
+        px, py = rect.x, rect.y
 
-        # Lista de dreptunghiuri libere per placă
-        boards_free: list[list[_FreeRect]] = [
-            [_FreeRect(x=0, y=0, width=board.width, height=board.height)]
-        ]
+        # Spargem toate dreptunghiurile libere care se intersectează cu piesa
+        self._split_free_rects(free_rects, px, py, pw, ph, kerf)
+        # Eliminăm dreptunghiurile conținute în altele
+        self._prune_free_rects(free_rects)
 
-        for piece in all_pieces:
-            placed = False
-
-            # Caută cel mai bun dreptunghi liber pe toate plăcile
-            for board_idx, free_rects in enumerate(boards_free):
-                result = self._find_best_fit(piece, free_rects)
-                if result is not None:
-                    rect_idx, pw, ph, rotated = result
-                    rect = free_rects[rect_idx]
-
-                    placements.append(Placement(
-                        piece_id=piece.id,
-                        board_index=board_idx,
-                        x=rect.x,
-                        y=rect.y,
-                        width=pw,
-                        height=ph,
-                        rotated=rotated,
-                    ))
-
-                    # Spargem toate dreptunghiurile libere care se intersectează
-                    px, py = rect.x, rect.y
-                    self._split_free_rects(free_rects, px, py, pw, ph, kerf)
-
-                    # Eliminăm dreptunghiurile conținute de altele
-                    self._prune_free_rects(free_rects)
-
-                    placed = True
-                    break
-
-            if not placed:
-                # Placă nouă
-                new_free = [
-                    _FreeRect(x=0, y=0, width=board.width, height=board.height)
-                ]
-                result = self._find_best_fit(piece, new_free)
-                if result is not None:
-                    rect_idx, pw, ph, rotated = result
-                    rect = new_free[rect_idx]
-
-                    boards_free.append(new_free)
-                    board_idx = len(boards_free) - 1
-
-                    placements.append(Placement(
-                        piece_id=piece.id,
-                        board_index=board_idx,
-                        x=rect.x,
-                        y=rect.y,
-                        width=pw,
-                        height=ph,
-                        rotated=rotated,
-                    ))
-
-                    px, py = rect.x, rect.y
-                    self._split_free_rects(new_free, px, py, pw, ph, kerf)
-                    self._prune_free_rects(new_free)
-
-                    placed = True
-
-            if not placed:
-                unplaced.append(piece.id)
-
-        elapsed = (time.perf_counter() - start) * 1000
-
-        return Solution(
-            placements=placements,
-            unplaced=unplaced,
-            boards_used=len(boards_free),
-            algorithm_name=self.name,
-            elapsed_ms=elapsed,
+        return Placement(
+            piece_id=piece.id,
+            board_index=sheet_index,
+            x=px,
+            y=py,
+            width=pw,
+            height=ph,
+            rotated=rotated,
         )
 
     def _find_best_fit(
@@ -147,12 +88,8 @@ class MaxRectsSolver(BaseSolver):
         best_ph = 0.0
         best_rotated = False
 
-        candidates = [(piece.width, piece.height, False)]
-        if piece.can_rotate:
-            candidates.append((piece.height, piece.width, True))
-
         for i, rect in enumerate(free_rects):
-            for pw, ph, rotated in candidates:
+            for pw, ph, rotated in orientations(piece):
                 if pw <= rect.width + 1e-9 and ph <= rect.height + 1e-9:
                     leftover_w = rect.width - pw
                     leftover_h = rect.height - ph

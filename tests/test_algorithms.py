@@ -159,3 +159,59 @@ class TestAllSolvers:
         pieces = [Piece(id="A", width=50, height=50, quantity=1)]
         sol = solver.solve(small_board, pieces)
         assert sol.elapsed_ms >= 0
+
+
+# ---- Stoc cu mai multe tipuri de plăci ----
+@pytest.mark.parametrize("solver", SOLVERS, ids=SOLVER_IDS)
+class TestBoardStock:
+    """Teste pentru lucrul cu mai multe tipuri de plăci și cantități limitate."""
+
+    def test_too_big_piece_does_not_open_empty_board(self, solver, small_board):
+        """O piesă prea mare merge în unplaced și NU consumă o placă goală."""
+        pieces = [Piece(id="X", width=500, height=500, quantity=2, can_rotate=False)]
+        sol = solver.solve(small_board, pieces)
+        assert sol.boards_used == 0
+        assert len(sol.unplaced) == 2
+
+    def test_limited_quantity(self, solver):
+        """Stoc de 2 plăci, dar piesele ar avea nevoie de 3 → o piesă rămâne neplasată."""
+        stock = [Board(width=100, height=100, quantity=2)]
+        pieces = [Piece(id="A", width=100, height=100, quantity=3)]
+        sol = solver.solve(stock, pieces)
+        assert sol.boards_used == 2
+        assert sol.unplaced == ["A_2"]
+        assert validate_solution(sol, stock, pieces) == []
+
+    def test_uses_boards_in_stock_order(self, solver):
+        """Se folosește întâi primul tip din listă, apoi următorul."""
+        small = Board(width=100, height=100, quantity=1, label="Rest")
+        big = Board(width=300, height=300, quantity=0, label="Mare")
+        pieces = [Piece(id="A", width=100, height=100, quantity=2)]
+        sol = solver.solve([small, big], pieces)
+        assert sol.sheets[0] is small
+        assert sol.sheets[1] is big
+        assert validate_solution(sol, [small, big], pieces) == []
+
+    def test_piece_goes_to_board_where_it_fits(self, solver):
+        """O piesă care nu încape pe primul tip ia direct tipul pe care încape."""
+        small = Board(width=100, height=100, quantity=5)
+        big = Board(width=400, height=400, quantity=1)
+        pieces = [Piece(id="L", width=300, height=300, quantity=1)]
+        sol = solver.solve([small, big], pieces)
+        assert sol.sheets == [big]
+        assert sol.unplaced == []
+
+    def test_mixed_stock_realistic_is_valid(self, solver):
+        """Caz realist cu două tipuri de plăci: soluția trece validarea."""
+        stock = [
+            Board(width=1200, height=800, quantity=2, label="Rest"),
+            Board(width=2800, height=2070, quantity=0, label="PAL"),
+        ]
+        pieces = [
+            Piece(id="P1", width=800, height=600, quantity=3),
+            Piece(id="P2", width=400, height=300, quantity=5),
+            Piece(id="P3", width=1500, height=700, quantity=2, can_rotate=False),
+        ]
+        sol = solver.solve(stock, pieces, kerf=4)
+        assert sol.unplaced == []
+        assert validate_solution(sol, stock, pieces, kerf=4) == []
