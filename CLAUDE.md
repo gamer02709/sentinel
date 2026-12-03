@@ -42,6 +42,8 @@ Construiești TOT proiectul: algoritmi, indicatori, vizualizare și interfață.
 
 &#x20;   examples.py             # exemple de comenzi pentru butoanele „Încarcă exemplu”
 
+&#x20;   render.yaml             # găzduire pe Render (gratuit): build + comanda de pornire uvicorn
+
 &#x20;   templates/base.html     # antet + meniu, comun paginilor
 
 &#x20;   templates/index.html    # pagina de optimizare (Jinja2)

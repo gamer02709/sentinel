@@ -1,0 +1,20 @@
+# Configurarea pentru Render (https://render.com) — „Blueprint".
+# Render citește fișierul ăsta, instalează dependențele și pornește aplicația.
+# La fiecare push pe branch-ul de mai jos, aplicația se reinstalează singură.
+services:
+  - type: web
+    name: cutoptim2d
+    runtime: python
+    plan: free                       # gratuit: „adoarme" după ~15 min fără vizite
+    branch: v3
+    autoDeploy: true
+    buildCommand: pip install -r requirements.txt
+    # --forwarded-allow-ips: Render primește cererile prin HTTPS și le trimite mai departe
+    # aplicației; așa linkurile spre CSS/JS din pagină rămân https:// (altfel browserul le blochează).
+    startCommand: uvicorn app:app --host 0.0.0.0 --port $PORT --forwarded-allow-ips='*'
+    healthCheckPath: /
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.8"              # testat și pe 3.12 și pe 3.13
+      - key: MPLBACKEND
+        value: Agg                   # matplotlib fără fereastră (pe server nu există ecran)

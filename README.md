@@ -79,10 +79,27 @@ print(f"Boards used: {metrics.boards_used}")
 print([b.label or "full sheet" for b in solution.sheets])
 ```
 
+## Deploy on Render (free)
+
+GitHub Pages can't run this app: it only serves static files, and here the
+calculations and plots are done in Python on the server. Render runs it for free.
+
+1. Create an account on [render.com](https://render.com) (sign in with GitHub).
+2. **New → Blueprint**, pick this repository. Render reads `render.yaml`
+   (branch `v3`, `pip install -r requirements.txt`, start with uvicorn) and creates the web service.
+3. Wait for the first build (a few minutes), then open the `https://cutoptim2d….onrender.com` link.
+
+Every push to `v3` redeploys automatically.
+Free plan notes: the app sleeps after ~15 minutes without visits (the next visit
+takes ~30–60 s to wake it up) and has little RAM (~512 MB), so very large orders
+may be slow or fail; the built-in examples work fine.
+For a presentation, running it locally is the safest option.
+
 ## Project Structure
 
 ```
 app.py                    # FastAPI web UI (routes + form handling, no algorithm logic)
+render.yaml               # Render deployment config (free web service)
 examples.py               # Ready-made example orders for the "Load example" buttons
 templates/base.html       # Shared layout (header, navigation)
 templates/index.html      # Optimization page (Jinja2 template)
