@@ -49,7 +49,8 @@ from cutting.plotting import (
     plot_comparison_time,
     plot_comparison_material,
 )
-from cutting.benchmark import run_benchmark
+from cutting.benchmark import run_benchmark, best_result, boards_over_minimum
+from cutting.bounds import lower_bound
 from cutting.offcuts import Offcut, find_offcuts, summarize_leftover
 
 BASE_DIR = Path(__file__).parent
@@ -376,6 +377,7 @@ def build_result(
     csv_text = pd.DataFrame(placements_table(solution, pieces)).to_csv(index=False)
     return {
         "metrics": compute_metrics(solution),
+        "lower_bound": lower_bound(stock, pieces),
         "leftover": summarize_leftover(solution, offcuts),
         "offcuts": [
             {"board": o.board_index + 1, "x": o.x, "y": o.y, "width": o.width,
@@ -403,10 +405,13 @@ def build_comparison(stock: list[Board], pieces: list[Piece], kerf: float, min_o
     results = run_benchmark(stock, pieces, kerf, solvers=list(ALGORITHMS.values()),
                             min_offcut_side=min_offcut)
 
+    best = best_result(results)
     rows = []
     for key, r in zip(ALGORITHMS, results):
         m = r["metrics"]
         rows.append({
+            "best": r is best,
+            "over_min": boards_over_minimum(r),
             "key": key,
             "name": r["algorithm"],
             "utilization": m.utilization_percent,
@@ -419,13 +424,9 @@ def build_comparison(stock: list[Board], pieces: list[Piece], kerf: float, min_o
             "errors": r["validation_errors"],
         })
 
-    # Cel mai bun: cele mai putine piese neplasate, apoi cost minim, apoi mai putine placi,
-    # apoi cel mai mic deseu real (adica mai mult rest reutilizabil)
-    best = min(rows, key=lambda r: (r["unplaced"], r["cost"], r["boards"], round(r["scrap_m2"], 4)))
-    best["best"] = True
-
     return {
         "rows": rows,
+        "lower_bound": results[0]["lower_bound"],
         "charts": [
             figure_to_base64(plot_comparison_utilization(results)),
             figure_to_base64(plot_comparison_material(results)),

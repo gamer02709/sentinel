@@ -237,3 +237,18 @@ def test_comparison_has_reusable_and_scrap_columns():
     assert "Rest reutil. (m²)" in html
     assert "Deșeu real (m²)" in html
     assert html.count('alt="Grafic de comparație') == 4
+
+
+# ---- Minimul teoretic ----
+
+def test_result_shows_theoretical_minimum():
+    html = client.post("/", data=form_data("optimize")).text
+    assert "minim teoretic: 1" in html          # 6 piese mici → încap pe o placă
+    assert "Numărul de plăci e optim." in html
+
+
+def test_comparison_shows_boards_over_minimum():
+    data = form_data("compare", piece_quantity=["20", "30"], stock_width=["1500"], stock_height=["1000"])
+    html = client.post("/", data=data).text
+    assert "Peste minim" in html
+    assert "Minim teoretic: <strong>" in html

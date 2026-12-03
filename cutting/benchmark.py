@@ -16,6 +16,7 @@ from .models import Board, Piece, Solution
 from .metrics import compute_metrics, Metrics
 from .validation import validate_solution
 from .offcuts import DEFAULT_MIN_SIDE, find_offcuts, summarize_leftover
+from .bounds import lower_bound
 from .algorithms.nfdh import NFDHSolver
 from .algorithms.ffdh import FFDHSolver
 from .algorithms.guillotine import GuillotineSolver
@@ -84,10 +85,12 @@ def run_benchmark(
           - validation_errors: lista de erori de validare
           - offcuts: resturile reutilizabile (listă de Offcut)
           - leftover: LeftoverSummary (rest reutilizabil / deșeu real)
+          - lower_bound: LowerBound (minimul teoretic, același pentru toți algoritmii)
     """
     if solvers is None:
         solvers = ALL_SOLVERS
 
+    bound = lower_bound(boards, pieces)
     results = []
     for solver in solvers:
         solution = solver.solve(boards, pieces, kerf)
@@ -102,9 +105,35 @@ def run_benchmark(
             "validation_errors": errors,
             "offcuts": offcuts,
             "leftover": summarize_leftover(solution, offcuts),
+            "lower_bound": bound,
         })
 
     return results
+
+
+def boards_over_minimum(result: dict) -> int | None:
+    """Câte plăci a folosit algoritmul peste minimul teoretic (0 = sigur optim ca nr. de plăci)."""
+    min_boards = result["lower_bound"].min_boards
+    if min_boards is None:
+        return None
+    return result["metrics"].boards_used - min_boards
+
+
+def rank_key(result: dict) -> tuple:
+    """Criteriul pentru „cel mai bun" algoritm (mai mic = mai bun).
+
+    1. cele mai puține piese neplasate;
+    2. costul cel mai mic;
+    3. cele mai puține plăci;
+    4. cel mai puțin deșeu real (adică mai mult material refolosibil).
+    """
+    m = result["metrics"]
+    return (m.unplaced_count, m.total_cost, m.boards_used, round(result["leftover"].scrap_mm2))
+
+
+def best_result(results: list[dict]) -> dict:
+    """Rezultatul cel mai bun după `rank_key` (la egalitate, primul din listă)."""
+    return min(results, key=rank_key)
 
 
 def benchmark_to_dataframe(results: list[dict]) -> pd.DataFrame:
@@ -127,6 +156,7 @@ def benchmark_to_dataframe(results: list[dict]) -> pd.DataFrame:
             "Rest reutilizabil (m²)": round(r["leftover"].reusable_mm2 / 1_000_000, 2),
             "Deșeu real (m²)": round(r["leftover"].scrap_mm2 / 1_000_000, 2),
             "Plăci folosite": m.boards_used,
+            "Minim teoretic": r["lower_bound"].min_boards,
             "Cost total": m.total_cost,
             "Timp (ms)": m.elapsed_ms,
             "Piese neplasate": m.unplaced_count,
@@ -162,6 +192,18 @@ BENCHMARK_CONFIGS = [
             Board(width=2800, height=2070, quantity=0, cost_per_m2=15.0, label="PAL"),
         ],
         "pieces_args": {"n": 12, "min_size": 150, "max_size": 700, "seed": 4},
+        "kerf": 4.0,
+    },
+    {
+        "name": "Comandă mare (piese mici și medii)",
+        "board": Board(width=2800, height=2070, cost_per_m2=15.0),
+        "pieces_args": {"n": 60, "min_size": 100, "max_size": 900, "seed": 5},
+        "kerf": 4.0,
+    },
+    {
+        "name": "Multe piese mari",
+        "board": Board(width=2800, height=2070, cost_per_m2=15.0),
+        "pieces_args": {"n": 40, "min_size": 300, "max_size": 1400, "seed": 6},
         "kerf": 4.0,
     },
 ]
