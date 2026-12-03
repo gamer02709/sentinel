@@ -9,6 +9,8 @@ Application for optimizing the usage of MDF, PAL (chipboard) or similar flat mat
 - **Visual cutting plans** with matplotlib (color-coded pieces, rotation indicators)
 - **Reusable offcuts** — leftover material is split into reusable offcuts (both sides ≥ a minimum size) and real scrap; offcuts are drawn on the plans and can be put back into the stock with one click
 - **Algorithm comparison** — utilization, material breakdown (pieces / offcuts / scrap), board count and execution time charts
+- **Theoretical lower bound** — minimum possible number of boards and cost; shows when a result is provably optimal (board count)
+- **Benchmark page** (`/benchmark`) — all algorithms on 6 reproducible datasets (fixed seeds), with per-set tables, charts and a summary
 - **Kerf support** — accounts for blade width in all calculations
 - **CSV import/export** — load pieces from CSV, export cutting plans
 - **JSON & PNG export** — download exactly the result shown on the page (one PNG per board)
@@ -69,7 +71,9 @@ print([b.label or "full sheet" for b in solution.sheets])
 
 ```
 app.py                    # FastAPI web UI (routes + form handling, no algorithm logic)
-templates/index.html      # HTML page (Jinja2 template)
+templates/base.html       # Shared layout (header, navigation)
+templates/index.html      # Optimization page (Jinja2 template)
+templates/benchmark.html  # Benchmark page
 static/style.css          # Styling
 static/app.js             # Small script: add / remove rows in the pieces table
 cutting/
@@ -83,6 +87,7 @@ cutting/
     maxrects.py           # MaxRects (Best Short Side Fit)
   metrics.py              # Utilization %, waste, cost, time
   geometry.py             # Free rectangles (shared by MaxRects and offcuts)
+  bounds.py               # Theoretical lower bound (min boards, min cost)
   offcuts.py              # Reusable offcuts vs real scrap
   plotting.py             # Matplotlib functions (return Figure)
   validation.py           # Correctness checks for any solution
@@ -93,6 +98,7 @@ tests/
   test_metrics.py         # Tests for metrics module
   test_plotting.py        # Tests for stable colors and figures
   test_offcuts.py         # Tests for reusable offcuts
+  test_bounds.py          # Tests for the theoretical lower bound
   test_app.py             # Tests for the web interface (FastAPI TestClient)
 docs/
   ALGORITHMS.md           # Algorithm explanations (in Romanian)

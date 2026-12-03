@@ -7,6 +7,7 @@ Backend-ul se setează la "Agg" (non-interactiv) automat.
 
 from __future__ import annotations
 
+import textwrap
 import zlib
 
 import matplotlib
@@ -268,6 +269,39 @@ def plot_comparison_material(results: list[dict]) -> Figure:
     ax.set_title("Unde merge materialul", loc="left", fontsize=12,
                  fontweight="bold", color=TEXT, pad=12)
     ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.1), ncol=3,
+              frameon=False, fontsize=9)
+    fig.tight_layout()
+    return fig
+
+
+def plot_benchmark_summary(set_names: list[str], results_per_set: list[list[dict]]) -> Figure:
+    """Grafic rezumat al benchmark-ului: utilizarea fiecărui algoritm pe fiecare set de date.
+
+    Args:
+        set_names: numele seturilor de date (pe axa x).
+        results_per_set: pentru fiecare set, lista de rezultate din run_benchmark.
+    """
+    algo_names = [r["algorithm"] for r in results_per_set[0]]
+    n_algos = len(algo_names)
+    bar_width = 0.8 / n_algos
+
+    fig, ax = plt.subplots(figsize=(11, 4.2))
+    for a, name in enumerate(algo_names):
+        values = [results[a]["metrics"].utilization_percent for results in results_per_set]
+        # Barele algoritmilor stau una lângă alta în jurul fiecărui set
+        positions = [i - 0.4 + bar_width * (a + 0.5) for i in range(len(set_names))]
+        ax.bar(positions, values, width=bar_width, label=name,
+               color=_ALGO_COLORS[a % len(_ALGO_COLORS)], zorder=2)
+
+    ax.set_xticks(range(len(set_names)))
+    ax.set_xticklabels([textwrap.fill(n, 16) for n in set_names], fontsize=9)
+    ax.set_ylim(0, 105)
+    _style_axes(ax)
+    ax.grid(axis="y", color="#E5E7EB", zorder=0)
+    ax.set_ylabel("Utilizare (%)", fontsize=9)
+    ax.set_title("Utilizarea pe fiecare set de date", loc="left", fontsize=12,
+                 fontweight="bold", color=TEXT, pad=12)
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.2), ncol=n_algos,
               frameon=False, fontsize=9)
     fig.tight_layout()
     return fig

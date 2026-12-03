@@ -40,7 +40,11 @@ Construiești TOT proiectul: algoritmi, indicatori, vizualizare și interfață.
 
 &#x20;   app.py                  # interfața FastAPI (rute + citire formular, fără logică de algoritm)
 
-&#x20;   templates/index.html    # pagina HTML (Jinja2)
+&#x20;   templates/base.html     # antet + meniu, comun paginilor
+
+&#x20;   templates/index.html    # pagina de optimizare (Jinja2)
+
+&#x20;   templates/benchmark.html # pagina de benchmark (GET /benchmark)
 
 &#x20;   static/style.css, app.js
 
@@ -67,6 +71,8 @@ Construiești TOT proiectul: algoritmi, indicatori, vizualizare și interfață.
 &#x20;     geometry.py           # dreptunghiuri libere (comun pentru MaxRects și resturi)
 
 &#x20;     offcuts.py            # resturi reutilizabile (ambele laturi >= latura minimă) vs deșeu real
+
+&#x20;     bounds.py             # limita inferioară teoretică: nr. minim de plăci, cost minim
 
 &#x20;     plotting.py           # funcții matplotlib (returnează Figure)
 
@@ -162,7 +168,9 @@ Construiești TOT proiectul: algoritmi, indicatori, vizualizare și interfață.
 
 \- Rulează `validation` și în benchmark, pe fiecare soluție generată.
 
-\- Benchmark: seturi de date reproductibile (seed fix), de mărimi diferite (puține / multe piese, piese mici / mari), cu rezultate puse într-un tabel și grafic.
+\- Benchmark: seturi de date reproductibile (seed fix), de mărimi diferite (puține / multe piese, piese mici / mari), cu rezultate puse într-un tabel și grafic, afișate în pagina `/benchmark` (cu „variantă date” = offset la seed).
+
+\- Niciun algoritm nu are voie să folosească mai puține plăci decât limita inferioară (test în `test\_bounds.py`). Regula „cel mai bun algoritm” e în `benchmark.py` (`rank\_key`).
 
 
 

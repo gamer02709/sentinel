@@ -3,6 +3,7 @@ Aplicatia web (FastAPI + HTML/CSS) pentru optimizarea taierii placilor 2D.
 
 Cum functioneaza:
 - GET  /  -> afiseaza pagina cu formularul (valori implicite)
+- GET  /benchmark -> ruleaza toti algoritmii pe seturile de date de test (seed fix)
 - POST /  -> formularul trimis; campul `action` spune ce buton a fost apasat:
     * "optimize"        -> ruleaza algoritmul ales si afiseaza planurile de taiere
     * "optimize:<algo>" -> la fel, dar cu algoritmul <algo> (butonul din comparatie)
@@ -36,7 +37,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from matplotlib.figure import Figure
 
-from cutting.models import Board, Piece, Solution, base_piece_id
+from cutting.models import Board, Piece, Solution, as_board_list, base_piece_id
 from cutting.metrics import compute_metrics, per_board_utilization, boards_used_per_type
 from cutting.algorithms.nfdh import NFDHSolver
 from cutting.algorithms.ffdh import FFDHSolver
@@ -48,8 +49,15 @@ from cutting.plotting import (
     plot_comparison_boards,
     plot_comparison_time,
     plot_comparison_material,
+    plot_benchmark_summary,
 )
-from cutting.benchmark import run_benchmark, best_result, boards_over_minimum
+from cutting.benchmark import (
+    BENCHMARK_CONFIGS,
+    best_result,
+    boards_over_minimum,
+    generate_test_pieces,
+    run_benchmark,
+)
 from cutting.bounds import lower_bound
 from cutting.offcuts import Offcut, find_offcuts, summarize_leftover
 
@@ -437,6 +445,84 @@ def build_comparison(stock: list[Board], pieces: list[Piece], kerf: float, min_o
     }
 
 
+def describe_stock(boards) -> str:
+    """Textul care descrie stocul unui set de date, ex: „Rest 1200×800 (2 buc.), PAL 2800×2070 (nelimitat)”."""
+    parts = []
+    for b in as_board_list(boards):
+        amount = f"{b.quantity} buc." if b.quantity > 0 else "nelimitat"
+        parts.append(f"{b.label or 'Placă'} {b.width:g}×{b.height:g} ({amount})")
+    return ", ".join(parts)
+
+
+def build_benchmark(seed_offset: int = 0) -> dict:
+    """Ruleaza toti algoritmii pe toate seturile de test si pregateste pagina de benchmark.
+
+    `seed_offset` schimba datele (seed = seed-ul setului + offset), ca sa se vada
+    ca rezultatele se pastreaza si pe alte date aleatoare, tot reproductibile.
+    """
+    solvers = list(ALGORITHMS.values())
+    sets = []
+    for cfg in BENCHMARK_CONFIGS:
+        args = dict(cfg["pieces_args"], seed=cfg["pieces_args"]["seed"] + seed_offset)
+        pieces = generate_test_pieces(**args)
+        results = run_benchmark(cfg["board"], pieces, cfg["kerf"], solvers=solvers)
+        best = best_result(results)
+        sets.append({
+            "name": cfg["name"],
+            "description": (
+                f"{args['n']} tipuri de piese ({sum(p.quantity for p in pieces)} bucăți), "
+                f"laturi {args['min_size']}–{args['max_size']} mm, kerf {cfg['kerf']:g} mm, seed {args['seed']}"
+            ),
+            "stock": describe_stock(cfg["board"]),
+            "lower_bound": results[0]["lower_bound"],
+            "results": results,
+            "rows": [
+                {
+                    "name": r["algorithm"],
+                    "best": r is best,
+                    "utilization": r["metrics"].utilization_percent,
+                    "boards": r["metrics"].boards_used,
+                    "over_min": boards_over_minimum(r),
+                    "reusable_m2": r["leftover"].reusable_mm2 / 1_000_000,
+                    "scrap_m2": r["leftover"].scrap_mm2 / 1_000_000,
+                    "cost": r["metrics"].total_cost,
+                    "time_ms": r["metrics"].elapsed_ms,
+                    "unplaced": r["metrics"].unplaced_count,
+                    "errors": r["validation_errors"],
+                }
+                for r in results
+            ],
+            "chart": figure_to_base64(plot_comparison_material(results)),
+        })
+
+    # Rezumat pe algoritm, peste toate seturile
+    summary = []
+    for a, solver in enumerate(solvers):
+        rows = [s["rows"][a] for s in sets]
+        summary.append({
+            "name": solver.name,
+            "wins": sum(1 for r in rows if r["best"]),
+            "optimal_sets": sum(1 for r in rows if r["over_min"] == 0),
+            "boards": sum(r["boards"] for r in rows),
+            "avg_utilization": sum(r["utilization"] for r in rows) / len(rows),
+            "scrap_m2": sum(r["scrap_m2"] for r in rows),
+            "time_ms": sum(r["time_ms"] for r in rows),
+            "errors": sum(len(r["errors"]) for r in rows),
+        })
+    min_boards_total = sum(s["lower_bound"].min_boards or 0 for s in sets)
+
+    chart = plot_benchmark_summary([s["name"] for s in sets], [s["results"] for s in sets])
+    for s in sets:
+        del s["results"]   # nu mai e nevoie de obiectele complete in pagina
+    return {
+        "sets": sets,
+        "summary": summary,
+        "min_boards_total": min_boards_total,
+        "summary_chart": figure_to_base64(chart),
+        "seed_offset": seed_offset,
+    }
+
+
 def render_page(request: Request, settings: dict, stock_rows: list[dict],
                 piece_rows: list[dict], **extra) -> HTMLResponse:
     """Genereaza pagina HTML din sablonul index.html."""
@@ -464,6 +550,19 @@ def index(request: Request):
     return render_page(
         request, dict(DEFAULT_SETTINGS),
         [dict(r) for r in DEFAULT_STOCK], [dict(r) for r in DEFAULT_PIECES],
+    )
+
+
+@app.get("/benchmark", response_class=HTMLResponse)
+def benchmark_page(request: Request, seed: str = "0"):
+    """Pagina de benchmark: toti algoritmii pe seturi de date reproductibile."""
+    offset = _to_number(seed)
+    errors = []
+    if offset is None or offset < 0 or offset != int(offset) or offset > 10_000:
+        errors.append("Varianta de date trebuie sa fie un numar intreg intre 0 si 10000.")
+        offset = 0
+    return templates.TemplateResponse(
+        request, "benchmark.html", {"bench": build_benchmark(int(offset)), "errors": errors},
     )
 
 

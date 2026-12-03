@@ -1,30 +1,7 @@
-<!doctype html>
-<html lang="ro">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>CutOptim2D — Optimizare tăiere plăci</title>
-  <link rel="stylesheet" href="{{ url_for('static', path='style.css') }}">
-</head>
-<body>
+{% extends "base.html" %}
+{% set active_page = "optimize" %}
 
-<header class="topbar">
-  <div class="topbar-inner">
-    <div class="brand">
-      <svg class="logo" viewBox="0 0 32 32" aria-hidden="true">
-        <rect x="2" y="2" width="28" height="28" rx="5" fill="#2563eb"/>
-        <rect x="6" y="6" width="11" height="13" rx="1.5" fill="#bfdbfe"/>
-        <rect x="19" y="6" width="7" height="7" rx="1.5" fill="#fde68a"/>
-        <rect x="19" y="15" width="7" height="11" rx="1.5" fill="#a7f3d0"/>
-        <rect x="6" y="21" width="11" height="5" rx="1.5" fill="#fecaca"/>
-      </svg>
-      <div>
-        <h1>CutOptim2D</h1>
-        <p>Optimizarea tăierii plăcilor de MDF / PAL prin algoritmi de bin packing 2D</p>
-      </div>
-    </div>
-  </div>
-</header>
+{% block content %}
 
 {# Un singur formular pentru tot: fiecare buton trimite o valoare diferită în câmpul "action". #}
 <form method="post" action="/" enctype="multipart/form-data" id="main-form">
@@ -390,7 +367,8 @@
     <td><button type="button" class="btn-icon remove-row" title="Șterge rândul" aria-label="Șterge rândul">✕</button></td>
   </tr>
 </template>
+{% endblock %}
 
+{% block scripts %}
 <script src="{{ url_for('static', path='app.js') }}"></script>
-</body>
-</html>
+{% endblock %}

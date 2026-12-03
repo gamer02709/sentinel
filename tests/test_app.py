@@ -252,3 +252,34 @@ def test_comparison_shows_boards_over_minimum():
     html = client.post("/", data=data).text
     assert "Peste minim" in html
     assert "Minim teoretic: <strong>" in html
+
+
+# ---- Pagina de benchmark ----
+
+def test_benchmark_page_runs_all_sets():
+    from cutting.benchmark import BENCHMARK_CONFIGS
+    html = client.get("/benchmark").text
+    for cfg in BENCHMARK_CONFIGS:
+        assert cfg["name"] in html
+    assert "Rezumat pe algoritm" in html
+    assert "✕" not in html                     # nicio eroare de validare
+    assert html.count("Cel mai bun") == len(BENCHMARK_CONFIGS) + 1   # câte unul pe set + explicația
+
+
+def test_benchmark_is_reproducible_and_seed_changes_data():
+    same_1 = client.get("/benchmark?seed=0").text
+    same_2 = client.get("/benchmark").text
+    other = client.get("/benchmark?seed=3").text
+    table = lambda h: re.findall(r"seed (\d+)", h)
+    assert table(same_1) == table(same_2)
+    assert table(other) == [str(int(s) + 3) for s in table(same_1)]
+
+
+def test_benchmark_invalid_seed_shows_error():
+    html = client.get("/benchmark?seed=abc").text
+    assert "Varianta de date trebuie" in html
+
+
+def test_navigation_between_pages():
+    assert 'href="/benchmark"' in client.get("/").text
+    assert 'class="active">Benchmark' in client.get("/benchmark").text

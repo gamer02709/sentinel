@@ -209,6 +209,37 @@ Butonul „Pune resturile în stoc” actualizează stocul ca după tăiere: pl�
 
 ---
 
+## 6. Limita inferioară teoretică („mai bine de atât nu se poate”)
+
+### Ideea
+Oricum am așeza piesele, plăcile folosite trebuie să aibă **împreună cel puțin aria tuturor pieselor**. De aici rezultă două limite (cod în `cutting/bounds.py`):
+- **numărul minim de plăci** — luăm plăcile din stoc de la cea mai mare la cea mai mică (așa acoperim aria cu cât mai puține plăci), până când aria lor ajunge la aria pieselor;
+- **costul minim** — plătim exact aria pieselor, luând întâi materialul cel mai ieftin (cost/m²), ca și cum n-ar rămâne niciun rest.
+
+Nicio soluție nu poate folosi mai puține plăci sau costa mai puțin. Dacă un algoritm atinge minimul, numărul lui de plăci e **sigur optim**; dacă e „+2”, știm că se pierd cel mult 2 plăci față de optim.
+
+### Exemplu
+Placă 100×100, 5 piese de 50×100 → aria pieselor = 25.000 mm² = 2,5 plăci → **minim 3 plăci**.
+
+### Limitări
+- Limita ignoră forma pieselor și kerf-ul, deci optimul real poate fi mai mare decât ea (de ex. 3 piese de 60×60 pe plăci de 100×100 au aria a 1,08 plăci → minim 2, dar în realitate trebuie 3).
+- La stocul mixt, limita ia întâi plăcile cele mai mari, pe când aplicația folosește plăcile **în ordinea din listă** (resturile întâi). De aceea, în setul „Stoc mixt” algoritmii apar cu „+2”: folosesc intenționat resturile mici, care sunt gratuite.
+
+---
+
+## 7. Benchmark (pagina „Benchmark”)
+
+Rulează toți algoritmii pe **6 seturi de date** generate aleator, dar cu **seed fix**, deci reproductibile: puține piese mari, multe piese mici, mix realist, stoc mixt, o comandă mare și multe piese mari. Fiecare soluție trece prin validare.
+
+Pentru fiecare set se afișează: utilizarea, plăcile față de minimul teoretic, restul reutilizabil, deșeul real, costul și timpul, plus graficul „Unde merge materialul”. Rezumatul arată, pentru fiecare algoritm, câte seturi a câștigat, în câte a atins numărul optim de plăci și utilizarea medie. Câmpul „Variantă date” schimbă seed-urile, ca să verifici că concluziile se păstrează și pe alte date.
+
+Concluzii pe seturile standard (seed 0):
+- Pe seturile mici toți algoritmii folosesc același număr de plăci; diferența apare doar la restul reutilizabil și la deșeul real.
+- Pe seturile mari, NFDH folosește clar mai multe plăci (ex: 17 față de 13 la „Multe piese mari”), iar FFDH, Guillotine și MaxRects ating minimul teoretic la „Comandă mare”.
+- MaxRects e cel mai lent, dar rămâne sub câțiva milisecunde.
+
+---
+
 ## Comparație generală
 
 | Criteriu | NFDH | FFDH | Guillotine | MaxRects |

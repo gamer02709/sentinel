@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% set active_page = "benchmark" %}
+{% block title %}Benchmark — CutOptim2D{% endblock %}
+
+{% block content %}
+<div class="page">
+
+  {% for err in errors %}<div class="alert alert-error">{{ err }}</div>{% endfor %}
+
+  <section class="results">
+    <div class="results-head">
+      <div>
+        <p class="eyebrow">Benchmark</p>
+        <h2>Toți algoritmii, pe {{ bench.sets|length }} seturi de date de test</h2>
+      </div>
+      {# Formular GET: schimbă datele aleatoare, dar rezultatul rămâne reproductibil #}
+      <form method="get" action="/benchmark" class="seed-form">
+        <label for="seed">Variantă date</label>
+        <input type="number" id="seed" name="seed" value="{{ bench.seed_offset }}" min="0" max="10000" step="1">
+        <button type="submit" class="btn btn-soft">Rulează</button>
+      </form>
+    </div>
+    <p class="hint">Fiecare set e generat aleator, dar cu <strong>seed fix</strong>, deci la fiecare rulare iese exact la fel.
+      „Variantă date” adună un număr la seed-uri, ca să încerci algoritmii și pe alte date. Fiecare soluție trece prin validare.</p>
+
+    <!-- ========== Rezumat ========== -->
+    <div class="card">
+      <h3>Rezumat pe algoritm</h3>
+      <div class="table-wrap">
+        <table class="data">
+          <thead>
+            <tr>
+              <th>Algoritm</th>
+              <th class="num" title="De câte ori a ieșit cel mai bun">Seturi câștigate</th>
+              <th class="num" title="Seturi în care a atins minimul teoretic de plăci">Nr. optim de plăci</th>
+              <th class="num">Plăci (total)</th>
+              <th class="num">Utilizare medie</th>
+              <th class="num">Deșeu real (m²)</th>
+              <th class="num">Timp total (ms)</th>
+              <th>Validare</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% set top_wins = bench.summary|map(attribute="wins")|max %}
+            {% for a in bench.summary %}
+            <tr class="{% if a.wins == top_wins %}best{% endif %}">
+              <td><strong>{{ a.name }}</strong></td>
+              <td class="num">{{ a.wins }} / {{ bench.sets|length }}</td>
+              <td class="num">{{ a.optimal_sets }} / {{ bench.sets|length }}</td>
+              <td class="num">{{ a.boards }} <span class="muted">(min {{ bench.min_boards_total }})</span></td>
+              <td class="num">{{ "%.1f"|format(a.avg_utilization) }}%</td>
+              <td class="num">{{ "%.2f"|format(a.scrap_m2) }}</td>
+              <td class="num">{{ "%.2f"|format(a.time_ms) }}</td>
+              <td>{% if a.errors %}<span class="status status-bad">✕ {{ a.errors }} erori</span>{% else %}<span class="status status-ok">✓ corect</span>{% endif %}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <p class="hint">„Cel mai bun” pe un set = cele mai puține piese neplasate, apoi costul cel mai mic, apoi cele mai puține plăci,
+        apoi cel mai puțin deșeu real. „Nr. optim de plăci” = a folosit exact minimul teoretic, deci nu se putea mai bine.</p>
+    </div>
+
+    <div class="card chart"><img src="data:image/png;base64,{{ bench.summary_chart }}" alt="Utilizarea fiecărui algoritm pe fiecare set de date"></div>
+
+    <!-- ========== Fiecare set de date ========== -->
+    {% for s in bench.sets %}
+    <div class="card bench-set">
+      <div class="bench-info">
+        <h3>{{ loop.index }}. {{ s.name }}</h3>
+        <p class="hint">{{ s.description }}<br>Stoc: {{ s.stock }}<br>
+          Minim teoretic: <strong>{{ s.lower_bound.min_boards if s.lower_bound.min_boards is not none else "—" }}</strong> plăci</p>
+        <div class="table-wrap">
+          <table class="data">
+            <thead>
+              <tr>
+                <th>Algoritm</th><th class="num">Utilizare</th><th class="num">Plăci</th><th class="num">Peste minim</th>
+                <th class="num">Rest (m²)</th><th class="num">Deșeu real (m²)</th><th class="num">Cost</th><th class="num">Timp (ms)</th><th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for r in s.rows %}
+              <tr class="{% if r.best %}best{% endif %}">
+                <td><strong>{{ r.name }}</strong>{% if r.best %} <span class="badge">Cel mai bun</span>{% endif %}</td>
+                <td class="num">{{ "%.1f"|format(r.utilization) }}%</td>
+                <td class="num">{{ r.boards }}</td>
+                <td class="num">{% if r.over_min is none %}—{% elif r.over_min == 0 %}<span class="status-ok">optim</span>{% else %}+{{ r.over_min }}{% endif %}</td>
+                <td class="num">{{ "%.2f"|format(r.reusable_m2) }}</td>
+                <td class="num">{{ "%.2f"|format(r.scrap_m2) }}</td>
+                <td class="num">{{ "%.2f"|format(r.cost) }}</td>
+                <td class="num">{{ "%.2f"|format(r.time_ms) }}</td>
+                <td>{% if r.errors %}<span class="status status-bad" title="{{ r.errors|join('; ') }}">✕</span>{% elif r.unplaced %}<span class="status status-bad">{{ r.unplaced }} neplasate</span>{% else %}<span class="status status-ok">✓</span>{% endif %}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <img class="bench-chart" src="data:image/png;base64,{{ s.chart }}" alt="Împărțirea materialului pentru setul {{ s.name }}" loading="lazy">
+    </div>
+    {% endfor %}
+  </section>
+</div>
+{% endblock %}
