@@ -17,6 +17,9 @@ Cum functioneaza:
 
 Pagina este generata pe server cu Jinja2 (templates/index.html).
 Graficele matplotlib sunt transformate in imagini PNG (base64) si puse in <img>.
+Pagina se trimite in flux (streaming): rezultatul (indicatori, costuri, tabele)
+ajunge imediat in browser, iar planurile de taiere apar pe rand, pe masura ce
+se deseneaza. Calculul dureaza sub o secunda; desenul e partea lenta.
 Fisierele de export (CSV, JSON, PNG) sunt puse direct in pagina, ca linkuri
 de descarcare: contin exact rezultatul afisat, fara sa se mai recalculeze nimic.
 Aici este DOAR interfata; toata logica de calcul este in pachetul `cutting/`.
@@ -31,13 +34,15 @@ import io
 import json
 import itertools
 import math
+import threading
+from collections.abc import Iterator
 from datetime import datetime
 from pathlib import Path
 
 import pandas as pd
 import matplotlib.pyplot as plt
 from fastapi import FastAPI, Request
-from fastapi.responses import HTMLResponse, Response
+from fastapi.responses import HTMLResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from matplotlib.figure import Figure
@@ -358,6 +363,22 @@ def figure_to_base64(fig: Figure, dpi: int = 150) -> str:
     return base64.b64encode(buf.getvalue()).decode("ascii")
 
 
+# pyplot nu e sigur cand doua fire deseneaza deodata; paginile trimise in flux
+# deseneaza in fire separate, deci desenam pe rand, o figura odata.
+PLOT_LOCK = threading.Lock()
+
+
+def draw_pngs(figures: Iterator[Figure], dpi: int = 150) -> Iterator[str]:
+    """Deseneaza figurile pe rand si da PNG-ul fiecareia (base64) imediat ce e gata."""
+    while True:
+        with PLOT_LOCK:
+            fig = next(figures, None)
+            if fig is None:
+                return
+            png = figure_to_base64(fig, dpi)
+        yield png
+
+
 def text_to_base64(text: str) -> str:
     """Text codat base64, pentru linkuri de descarcare (data:...;base64,...)."""
     return base64.b64encode(text.encode("utf-8")).decode("ascii")
@@ -528,21 +549,22 @@ def build_result(
         offcut_area[o.board_index] += o.area_mm2
     cut_list = cutting_lists(solution, pieces)
 
-    boards = []
-    # Fiecare figura e transformata in PNG si inchisa inainte sa se deseneze urmatoarea
-    for i, fig in enumerate(iter_board_figures(solution, offcuts)):
-        sheet = solution.sheets[i]
-        boards.append({
-            "number": i + 1,
-            "name": sheet.label or "Placă",
-            "size": f"{sheet.width:g} × {sheet.height:g} mm",
-            "image": figure_to_base64(fig),
-            "utilization": utils[i],
-            "pieces": pieces_per_board[i],
-            "reusable_m2": offcut_area[i] / 1_000_000,
-            "cut_m": per_board_cut[i] / 1000,
-            "cut_list": cut_list[i],
-        })
+    def boards():
+        """Planurile, unul cate unul: pagina trimisa in flux afiseaza fiecare placa
+        imediat ce e desenata (figura e transformata in PNG si inchisa inainte de urmatoarea)."""
+        for i, image in enumerate(draw_pngs(iter_board_figures(solution, offcuts))):
+            sheet = solution.sheets[i]
+            yield {
+                "number": i + 1,
+                "name": sheet.label or "Placă",
+                "size": f"{sheet.width:g} × {sheet.height:g} mm",
+                "image": image,
+                "utilization": utils[i],
+                "pieces": pieces_per_board[i],
+                "reusable_m2": offcut_area[i] / 1_000_000,
+                "cut_m": per_board_cut[i] / 1000,
+                "cut_list": cut_list[i],
+            }
 
     stock_rows = offcut_stock_rows(solution, offcuts)
     csv_text = pd.DataFrame(placements_table(solution, pieces)).to_csv(index=False)
@@ -566,7 +588,7 @@ def build_result(
              "used": used, "available": b.quantity or "∞", "cost": used * b.cost}
             for b, used in boards_used_per_type(solution, stock)
         ],
-        "boards": boards,
+        "boards": boards(),          # generator: se deseneaza abia cand pagina ajunge la planuri
         "csv_b64": text_to_base64(csv_text),
         "json_b64": text_to_base64(export_json(solution, stock, pieces, opts, offcuts, costs, project)),
         "kerf": opts["kerf"],
@@ -603,29 +625,29 @@ def build_comparison(stock: list[Board], pieces: list[Piece], opts: dict) -> dic
         # Doar primele MAX_COMPARE_PLANS placi: la o comanda mare pagina ar avea sute de imagini
         utils = per_board_utilization(r["solution"])
         first_figures = itertools.islice(iter_board_figures(r["solution"], r["offcuts"]), MAX_COMPARE_PLANS)
+        thumbnails = draw_pngs(first_figures, dpi=80)
         plans.append({
             "key": key,
             "name": r["algorithm"],
             "best": r is best,
             "total_boards": r["solution"].boards_used,
             "hidden_boards": max(0, r["solution"].boards_used - MAX_COMPARE_PLANS),
-            "boards": [
-                {"image": figure_to_base64(fig, dpi=80), "utilization": utils[i]}
-                for i, fig in enumerate(first_figures)
-            ],
+            # generator: imaginile se deseneaza abia cand pagina ajunge la ele
+            "boards": ({"image": image, "utilization": utils[i]} for i, image in enumerate(thumbnails)),
         })
 
     return {
         "rows": rows,
         "plans": plans,
         "lower_bound": results[0]["lower_bound"],
-        "charts": [
-            figure_to_base64(plot_comparison_utilization(results)),
-            figure_to_base64(plot_comparison_material(results)),
-            figure_to_base64(plot_comparison_cost(results)),
-            figure_to_base64(plot_comparison_boards(results)),
-            figure_to_base64(plot_comparison_time(results)),
-        ],
+        # generator: fiecare grafic se deseneaza abia cand pagina ajunge la el
+        "charts": draw_pngs(plot(results) for plot in [
+            plot_comparison_utilization,
+            plot_comparison_material,
+            plot_comparison_cost,
+            plot_comparison_boards,
+            plot_comparison_time,
+        ]),
         "all_valid": all(not r["errors"] for r in rows),
     }
 
@@ -712,9 +734,15 @@ def build_benchmark(seed_offset: int = 0) -> dict:
 
 
 def render_page(request: Request, settings: dict, stock_rows: list[dict],
-                piece_rows: list[dict], **extra) -> HTMLResponse:
-    """Genereaza pagina HTML din sablonul index.html."""
+                piece_rows: list[dict], **extra) -> StreamingResponse:
+    """Genereaza pagina HTML din sablonul index.html si o trimite in flux.
+
+    Jinja produce pagina pe bucati, in ordine; browserul afiseaza fiecare bucata
+    cum ajunge. Planurile (generatoare) se deseneaza abia cand sablonul ajunge la ele,
+    deci partea de sus a rezultatului se vede imediat.
+    """
     context = {
+        "request": request,       # necesar pentru url_for() din sablon
         "settings": settings,
         "stock_rows": stock_rows,
         "rows": piece_rows,
@@ -727,7 +755,11 @@ def render_page(request: Request, settings: dict, stock_rows: list[dict],
         "examples": EXAMPLES,
     }
     context.update(extra)
-    return templates.TemplateResponse(request, "index.html", context)
+    stream = templates.get_template("index.html").stream(context)
+    stream.enable_buffering(20)   # trimitem bucati de cateva randuri, nu fiecare text mic separat
+    # Un generator obisnuit (nu async) e parcurs de Starlette intr-un fir separat,
+    # deci desenul nu blocheaza serverul pentru alte cereri.
+    return StreamingResponse(stream, media_type="text/html; charset=utf-8")
 
 
 # =====================================================================
@@ -751,9 +783,9 @@ def benchmark_page(request: Request, seed: str = "0"):
     if offset is None or offset < 0 or offset != int(offset) or offset > 10_000:
         errors.append("Varianta de date trebuie sa fie un numar intreg intre 0 si 10000.")
         offset = 0
-    return templates.TemplateResponse(
-        request, "benchmark.html", {"bench": build_benchmark(int(offset)), "errors": errors},
-    )
+    with PLOT_LOCK:   # deseneaza cu pyplot, la fel ca paginile trimise in flux
+        bench = build_benchmark(int(offset))
+    return templates.TemplateResponse(request, "benchmark.html", {"bench": bench, "errors": errors})
 
 
 @app.post("/", response_class=HTMLResponse)

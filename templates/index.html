@@ -194,6 +194,39 @@
       </aside>
     </div>
 
+    {# Șabloane pentru rânduri noi, folosite de app.js la "Adaugă". #}
+    <template id="stock-template">
+      <tr>
+        <td><input type="text" name="stock_label" placeholder="ex: PAL Alb"></td>
+        <td><input type="number" name="stock_width" value="2800" min="1" step="any"></td>
+        <td><input type="number" name="stock_height" value="2070" min="1" step="any"></td>
+        <td><input type="number" name="stock_quantity" min="0" step="1" placeholder="∞" class="w-small"></td>
+        <td><input type="number" name="stock_cost" value="0" min="0" step="any" class="w-small"></td>
+        <td><button type="button" class="btn-icon remove-row" title="Șterge rândul" aria-label="Șterge rândul">✕</button></td>
+      </tr>
+    </template>
+    
+    <template id="piece-template">
+      <tr>
+        <td><input type="text" name="piece_id" class="w-id"></td>
+        <td><input type="text" name="piece_label"></td>
+        <td><input type="number" name="piece_width" value="500" min="1" step="any"></td>
+        <td><input type="number" name="piece_height" value="400" min="1" step="any"></td>
+        <td><input type="number" name="piece_quantity" value="1" min="1" step="1" class="w-small"></td>
+        <td>
+          <select name="piece_can_rotate">
+            <option value="1" selected>Da</option>
+            <option value="0">Nu</option>
+          </select>
+        </td>
+        <td><button type="button" class="btn-icon remove-row" title="Șterge rândul" aria-label="Șterge rândul">✕</button></td>
+      </tr>
+    </template>
+
+    {# Scriptul se încarcă AICI, înainte de rezultate: pagina vine în flux, iar planurile
+       pot dura câteva secunde; butoanele din tabele trebuie să meargă de la început. #}
+    <script src="{{ url_for('static', path='app.js') }}"></script>
+
     <!-- ========== Rezultatul optimizării ========== -->
     {% if result %}
     {% set m = result.metrics %}
@@ -313,13 +346,16 @@
       </div>
 
       <div class="boards-head">
-        <h3>Planuri de tăiere</h3>
+        <h3>Planuri de tăiere <span class="muted">({{ m.boards_used }})</span></h3>
         <span class="legend">
           <span><span class="swatch hatched"></span> piesă rotită</span>
           <span><span class="swatch swatch-reusable"></span> rest reutilizabil</span>
           <span><span class="swatch swatch-scrap"></span> deșeu</span>
         </span>
       </div>
+      {# Indicatorul e scris ÎNAINTE de planuri (ca să se vadă cât timp sosesc), dar CSS (order)
+         îl afișează la finalul secțiunii; îl ascunde când apare .stream-done. #}
+      <p class="stream-loading"><span class="spinner"></span> Se desenează planurile…</p>
       <div class="boards">
         {% for b in result.boards %}
         <figure class="board card">
@@ -353,6 +389,7 @@
         </figure>
         {% endfor %}
       </div>
+      <span class="stream-done" hidden></span>
     </section>
     {% endif %}
 
@@ -413,6 +450,7 @@
           <span><span class="swatch swatch-reusable"></span> rest reutilizabil</span>
         </span>
       </div>
+      <p class="stream-loading"><span class="spinner"></span> Se desenează planurile și graficele…</p>
       <div class="plans-compare">
         {% for plan in comparison.plans %}
         <div class="card plan-col {% if plan.best %}plan-best{% endif %}">
@@ -439,41 +477,12 @@
         <div class="card chart"><img src="data:image/png;base64,{{ chart }}" alt="Grafic de comparație {{ loop.index }}" loading="lazy"></div>
         {% endfor %}
       </div>
+      <span class="stream-done" hidden></span>
     </section>
     {% endif %}
   </div>
 </form>
 
-{# Șabloane pentru rânduri noi, folosite de app.js la "Adaugă". #}
-<template id="stock-template">
-  <tr>
-    <td><input type="text" name="stock_label" placeholder="ex: PAL Alb"></td>
-    <td><input type="number" name="stock_width" value="2800" min="1" step="any"></td>
-    <td><input type="number" name="stock_height" value="2070" min="1" step="any"></td>
-    <td><input type="number" name="stock_quantity" min="0" step="1" placeholder="∞" class="w-small"></td>
-    <td><input type="number" name="stock_cost" value="0" min="0" step="any" class="w-small"></td>
-    <td><button type="button" class="btn-icon remove-row" title="Șterge rândul" aria-label="Șterge rândul">✕</button></td>
-  </tr>
-</template>
-
-<template id="piece-template">
-  <tr>
-    <td><input type="text" name="piece_id" class="w-id"></td>
-    <td><input type="text" name="piece_label"></td>
-    <td><input type="number" name="piece_width" value="500" min="1" step="any"></td>
-    <td><input type="number" name="piece_height" value="400" min="1" step="any"></td>
-    <td><input type="number" name="piece_quantity" value="1" min="1" step="1" class="w-small"></td>
-    <td>
-      <select name="piece_can_rotate">
-        <option value="1" selected>Da</option>
-        <option value="0">Nu</option>
-      </select>
-    </td>
-    <td><button type="button" class="btn-icon remove-row" title="Șterge rândul" aria-label="Șterge rândul">✕</button></td>
-  </tr>
-</template>
 {% endblock %}
 
-{% block scripts %}
-<script src="{{ url_for('static', path='app.js') }}"></script>
-{% endblock %}
+{% block scripts %}{% endblock %}

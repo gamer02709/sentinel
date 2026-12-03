@@ -163,10 +163,10 @@ document.querySelectorAll("[data-print]").forEach((button) => {
 });
 
 // „⤓ PNG" de sub fiecare plan: descarcă exact imaginea afișată (data:image/png din <img>).
-document.querySelectorAll("[data-png-from]").forEach((link) => {
-  link.addEventListener("click", () => {
-    link.href = document.getElementById(link.dataset.pngFrom).src;
-  });
+// (un singur „ascultător" pe pagină: planurile sosesc în flux, după ce scriptul a rulat)
+document.addEventListener("click", (event) => {
+  const link = event.target.closest("[data-png-from]");
+  if (link) link.href = document.getElementById(link.dataset.pngFrom).src;
 });
 
 updateEmptyHints();
@@ -178,6 +178,15 @@ if (firstInvalid) {
   firstInvalid.focus({ preventScroll: true });
 }
 
-// După Optimizează / Compară, derulăm pagina direct la rezultate.
-const results = document.getElementById("rezultate");
-if (results) results.scrollIntoView({ behavior: "smooth", block: "start" });
+// După Optimizează / Compară, derulăm la rezultate imediat ce încep să sosească.
+// Pagina vine în flux și scriptul rulează ÎNAINTE de rezultate, așa că
+// urmărim pagina până apare secțiunea #rezultate (sau până se termină de încărcat).
+const resultsWatcher = new MutationObserver(() => {
+  const results = document.getElementById("rezultate");
+  if (results) {
+    resultsWatcher.disconnect();
+    results.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+});
+resultsWatcher.observe(document.body, { childList: true, subtree: true });
+document.addEventListener("DOMContentLoaded", () => resultsWatcher.disconnect());

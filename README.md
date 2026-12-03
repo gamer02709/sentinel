@@ -24,6 +24,7 @@ Application for optimizing the usage of MDF, PAL (chipboard) or similar flat mat
 - **Validation** — automatic correctness checking (no overlaps, no out-of-bounds pieces)
 - **Inline input errors** — every invalid cell is outlined in red with its message right under it (server-side validation, all errors at once)
 - **Large orders** — up to 2000 pieces; plans are drawn and freed one at a time, and the comparison shows at most 6 plan thumbnails per algorithm
+- **Streamed results** — the page is sent as a stream: metrics and tables appear right after the calculation (under a second), and the cutting plans appear one by one while they are being drawn
 
 ## Installation
 

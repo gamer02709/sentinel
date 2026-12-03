@@ -170,6 +170,8 @@ Construiești TOT proiectul: algoritmi, indicatori, vizualizare și interfață.
 
 \- Limite pentru comenzi mari (în `app.py`): `MAX\_TOTAL\_PIECES` bucăți în total, `MAX\_COMPARE\_PLANS` planuri mici pe algoritm în comparație, `MAX\_FORM\_FIELDS` câmpuri în formular. Figurile se desenează și se închid pe rând (`iter\_board\_figures`), nu toate odată.
 
+\- Pagina de optimizare se trimite în flux (`StreamingResponse` + `template.stream()`): indicatorii apar imediat, planurile și graficele sunt generatoare desenate abia când șablonul ajunge la ele. Desenul trece prin `draw\_pngs` (sub `PLOT\_LOCK`, pyplot nu e sigur pe mai multe fire). `app.js` se încarcă înainte de rezultate; indicatorul „Se desenează…” dispare din CSS (`body:has(.stream-done)`).
+
 \- Export rezultat în CSV/JSON și PNG pentru fiecare placă, ca linkuri `data:` în pagină (conțin exact rezultatul afișat, nu se recalculează).
 
 
