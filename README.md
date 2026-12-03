@@ -24,11 +24,13 @@ pip install -r requirements.txt
 
 ## Usage
 
-### Run the Streamlit app
+### Run the web app (FastAPI)
 
 ```bash
-streamlit run app.py
+uvicorn app:app --reload
 ```
+
+Then open http://127.0.0.1:8000 in your browser.
 
 ### Run tests
 
@@ -60,7 +62,10 @@ print(f"Boards used: {metrics.boards_used}")
 ## Project Structure
 
 ```
-app.py                    # Streamlit UI (no algorithm logic)
+app.py                    # FastAPI web UI (routes + form handling, no algorithm logic)
+templates/index.html      # HTML page (Jinja2 template)
+static/style.css          # Styling
+static/app.js             # Small script: add / remove rows in the pieces table
 cutting/
   models.py               # Dataclasses: Board, Piece, Placement, Solution
   algorithms/
@@ -77,6 +82,7 @@ tests/
   test_algorithms.py      # Parameterized tests for all solvers
   test_validation.py      # Tests for validation module
   test_metrics.py         # Tests for metrics module
+  test_app.py             # Tests for the web interface (FastAPI TestClient)
 docs/
   ALGORITHMS.md           # Algorithm explanations (in Romanian)
 ```

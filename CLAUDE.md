@@ -2,7 +2,7 @@
 
 name: debitare-placi
 
-description: Folosește când construiești sau modifici aplicația de optimizare a tăierii plăcilor (MDF/PAL) prin 2D bin packing: algoritmi, indicatori, vizualizare matplotlib, interfață Streamlit, comparație și teste.
+description: Folosește când construiești sau modifici aplicația de optimizare a tăierii plăcilor (MDF/PAL) prin 2D bin packing: algoritmi, indicatori, vizualizare matplotlib, interfață web FastAPI + HTML/CSS, comparație și teste.
 
 \---
 
@@ -24,19 +24,25 @@ Construiești TOT proiectul: algoritmi, indicatori, vizualizare și interfață.
 
 \- `matplotlib` pentru TOATE graficele (planuri de tăiere și comparații)
 
-\- `streamlit` pentru interfață (afișează figurile cu `st.pyplot`)
+\- `fastapi` + `uvicorn` pentru interfață web; pagina HTML generată cu `jinja2` (`templates/`), stil în `static/style.css`, JS minim în `static/app.js` (doar adăugare/ștergere rânduri)
+
+\- Figurile matplotlib se trimit în pagină ca PNG base64 (`<img src="data:image/png;base64,...">`)
 
 \- `pandas` pentru tabele și import/export CSV
 
 \- `pytest` pentru teste
 
-\- Fără Vite, FastAPI, React sau altă bibliotecă grafică. `rectpack` doar opțional, ca referință de comparație.
+\- Fără Vite, React sau framework JS/CSS; fără altă bibliotecă grafică. `rectpack` doar opțional, ca referință de comparație.
 
 
 
 \## Structură
 
-&#x20;   app.py                  # interfața Streamlit (doar UI, fără logică de algoritm)
+&#x20;   app.py                  # interfața FastAPI (rute + citire formular, fără logică de algoritm)
+
+&#x20;   templates/index.html    # pagina HTML (Jinja2)
+
+&#x20;   static/style.css, app.js
 
 &#x20;   cutting/
 
@@ -68,7 +74,7 @@ Construiești TOT proiectul: algoritmi, indicatori, vizualizare și interfață.
 
 &#x20;   README.md
 
-\- Logica din `cutting/` NU importă streamlit. Trebuie să poată fi rulată și din terminal și testată separat.
+\- Logica din `cutting/` NU importă fastapi. Trebuie să poată fi rulată și din terminal și testată separat.
 
 
 
@@ -102,7 +108,7 @@ Construiești TOT proiectul: algoritmi, indicatori, vizualizare și interfață.
 
 \## Vizualizare (matplotlib)
 
-\- Backend non-interactiv (`matplotlib.use("Agg")`) când rulează sub Streamlit sau teste.
+\- Backend non-interactiv (`matplotlib.use("Agg")`) când rulează sub server web sau teste.
 
 \- O placă = o figură/ax: `Rectangle` pentru placă (contur gros) și câte un `Rectangle` pentru fiecare piesă.
 
@@ -120,9 +126,11 @@ Construiești TOT proiectul: algoritmi, indicatori, vizualizare și interfață.
 
 
 
-\## Interfață (Streamlit)
+\## Interfață (FastAPI + HTML/CSS)
 
-\- Tabele editabile (`st.data\_editor`) pentru plăci și piese; încărcare piese din CSV.
+\- Un singur formular HTML (POST /); butonul apăsat trimite câmpul `action` (optimize, compare, upload, export\_csv, export\_json, png\_N).
+
+\- Tabel editabil pentru piese (rânduri adăugate/șterse din JS); încărcare piese din CSV.
 
 \- Câmpuri pentru kerf, algoritm (selectbox) și buton "Optimizează".
 
@@ -160,5 +168,5 @@ Construiești TOT proiectul: algoritmi, indicatori, vizualizare și interfață.
 
 \- Codul: funcții mici, nume clare, fără duplicare, docstring scurt pe fiecare funcție publică.
 
-\- `README.md` în engleză: ce face proiectul, cum se instalează (`pip install -r requirements.txt`) și cum se pornește (`streamlit run app.py`).
+\- `README.md` în engleză: ce face proiectul, cum se instalează (`pip install -r requirements.txt`) și cum se pornește (`uvicorn app:app --reload`).
 
