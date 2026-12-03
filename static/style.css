@@ -264,7 +264,16 @@ table.data tr.dim td { color: var(--muted); }
   margin: 0 0 2px; font-size: 0.75rem; font-weight: 700; color: var(--primary);
   text-transform: uppercase; letter-spacing: 0.08em;
 }
-.downloads { display: flex; gap: 8px; }
+/* Butoanele de lângă titlu (CSV, JSON, Pas cu pas, Printează): pe ecran îngust nu lărgesc
+   pagina, ci rămân pe un rând care se derulează stânga-dreapta. */
+.downloads {
+  display: flex; gap: 8px; max-width: 100%;
+  overflow-x: auto; scrollbar-width: thin;
+  overscroll-behavior-x: contain;   /* derularea nu trage și pagina după ea */
+  padding-bottom: 2px;
+}
+.downloads > * { flex: none; }
+.results-head > div:first-child { min-width: 0; }
 
 .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
 .metric {
