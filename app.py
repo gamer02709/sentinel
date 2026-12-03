@@ -11,6 +11,9 @@ Cum functioneaza:
     * "upload"          -> incarca piesele dintr-un fisier CSV
     * "add_offcuts"     -> actualizeaza stocul dupa taiere: scade placile folosite
                            si adauga resturile reutilizabile la inceputul listei
+    * "example:<cheie>" -> incarca un exemplu gata facut (examples.py) in tabele
+    * "save_project"    -> descarca datele introduse (setari, stoc, piese) ca JSON
+    * "load_project"    -> incarca un proiect salvat (sau un rezultat exportat in JSON)
 
 Pagina este generata pe server cu Jinja2 (templates/index.html).
 Graficele matplotlib sunt transformate in imagini PNG (base64) si puse in <img>.
@@ -27,12 +30,13 @@ import base64
 import io
 import json
 import math
+from datetime import datetime
 from pathlib import Path
 
 import pandas as pd
 import matplotlib.pyplot as plt
 from fastapi import FastAPI, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from matplotlib.figure import Figure
@@ -62,6 +66,7 @@ from cutting.benchmark import (
 from cutting.bounds import lower_bound
 from cutting.cuts import cut_lengths, cutting_cost
 from cutting.offcuts import Offcut, find_offcuts, summarize_leftover
+from examples import EXAMPLES
 
 BASE_DIR = Path(__file__).parent
 
@@ -254,13 +259,63 @@ def rows_from_csv(content: bytes) -> list[dict]:
 
 
 # =====================================================================
+# Proiect: salvarea si incarcarea datelor introduse (JSON)
+# =====================================================================
+
+PROJECT_FORMAT = "cutoptim2d-project"
+
+
+def project_data(settings: dict, stock_rows: list[dict], piece_rows: list[dict]) -> dict:
+    """Datele introduse in pagina, ca dictionar (se salveaza ca JSON)."""
+    return {
+        "format": PROJECT_FORMAT,
+        "version": 1,
+        "settings": settings,
+        "stock": stock_rows,
+        "pieces": piece_rows,
+    }
+
+
+def parse_project(content: bytes) -> tuple[dict, list[dict], list[dict]]:
+    """Citeste un proiect salvat: intoarce (setari, randuri stoc, randuri piese).
+
+    Merge si cu JSON-ul de rezultat exportat, pentru ca acesta contine proiectul
+    sub cheia "project". Ridica ValueError cu un mesaj clar daca fisierul nu e bun.
+    """
+    try:
+        data = json.loads(content.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError):
+        raise ValueError("fisierul nu este un JSON valid")
+    if isinstance(data, dict) and isinstance(data.get("project"), dict):
+        data = data["project"]          # JSON de rezultat -> proiectul din el
+    if not isinstance(data, dict) or data.get("format") != PROJECT_FORMAT:
+        raise ValueError("fisierul nu este un proiect CutOptim2D")
+
+    stock, pieces = data.get("stock"), data.get("pieces")
+    if not isinstance(stock, list) or not isinstance(pieces, list):
+        raise ValueError("lipsesc tabelele de placi sau de piese")
+    if not all(isinstance(r, dict) for r in stock + pieces):
+        raise ValueError("randurile din tabele nu au formatul corect")
+
+    # Pastram doar campurile cunoscute, ca text (asa cum sunt in formular)
+    stock_rows = [{f: str(r.get(f) or "") for f in STOCK_FIELDS} for r in stock]
+    piece_rows = [
+        {**{f: str(r.get(f) or "") for f in PIECE_FIELDS}, "can_rotate": bool(r.get("can_rotate", True))}
+        for r in pieces
+    ]
+    saved = data.get("settings") if isinstance(data.get("settings"), dict) else {}
+    settings = {k: str(saved.get(k, default)) for k, default in DEFAULT_SETTINGS.items()}
+    return settings, stock_rows, piece_rows
+
+
+# =====================================================================
 # Rezultate: imagini si fisiere de descarcat
 # =====================================================================
 
-def figure_to_base64(fig: Figure) -> str:
+def figure_to_base64(fig: Figure, dpi: int = 150) -> str:
     """PNG codat base64 (pentru <img> si pentru descarcare), apoi elibereaza memoria."""
     buf = io.BytesIO()
-    fig.savefig(buf, format="png", dpi=150, bbox_inches="tight", facecolor="white")
+    fig.savefig(buf, format="png", dpi=dpi, bbox_inches="tight", facecolor="white")
     plt.close(fig)
     return base64.b64encode(buf.getvalue()).decode("ascii")
 
@@ -294,9 +349,12 @@ def placements_table(solution: Solution, pieces: list[Piece]) -> list[dict]:
 
 def export_json(
     solution: Solution, stock: list[Board], pieces: list[Piece], opts: dict,
-    offcuts: list[Offcut], costs: dict,
+    offcuts: list[Offcut], costs: dict, project: dict | None = None,
 ) -> str:
-    """Rezultatul complet in format JSON (inclusiv resturile si costul taierii)."""
+    """Rezultatul complet in format JSON (inclusiv resturile si costul taierii).
+
+    `project` = datele introduse; daca exista, fisierul poate fi redeschis ca proiect.
+    """
     metrics = compute_metrics(solution)
     leftover = summarize_leftover(solution, offcuts)
     data = {
@@ -326,7 +384,40 @@ def export_json(
         ],
         "unplaced": solution.unplaced,
     }
+    if project:
+        data["project"] = project
     return json.dumps(data, indent=2, ensure_ascii=False)
+
+
+def cutting_lists(solution: Solution, pieces: list[Piece]) -> list[list[dict]]:
+    """Lista de taiere pentru fiecare placa: piesele de pe ea, grupate.
+
+    Piesele identice (acelasi id, aceeasi orientare) apar pe un singur rand,
+    cu numarul de bucati. Ordinea e cea din tabelul de piese.
+    """
+    by_id = {p.id: p for p in pieces}
+    order = {p.id: i for i, p in enumerate(pieces)}
+    lists: list[dict[tuple, dict]] = [{} for _ in solution.sheets]
+    for pl in solution.placements:
+        pid = base_piece_id(pl.piece_id)
+        piece = by_id.get(pid)
+        key = (pid, pl.rotated)
+        row = lists[pl.board_index].get(key)
+        if row is None:
+            row = lists[pl.board_index][key] = {
+                "id": pid,
+                "label": piece.label if piece else pid,
+                # dimensiunile piesei asa cum au fost cerute (nu cele dupa rotire)
+                "width": piece.width if piece else pl.width,
+                "height": piece.height if piece else pl.height,
+                "rotated": pl.rotated,
+                "count": 0,
+            }
+        row["count"] += 1
+    return [
+        sorted(rows.values(), key=lambda r: (order.get(r["id"], len(order)), r["rotated"]))
+        for rows in lists
+    ]
 
 
 def group_unplaced(solution: Solution, pieces: list[Piece]) -> list[dict]:
@@ -382,7 +473,10 @@ def production_costs(solution: Solution, per_board_cut_mm: list[float], cut_pric
     }
 
 
-def build_result(solution: Solution, stock: list[Board], pieces: list[Piece], opts: dict) -> dict:
+def build_result(
+    solution: Solution, stock: list[Board], pieces: list[Piece], opts: dict,
+    project: dict | None = None,
+) -> dict:
     """Tot ce afiseaza pagina pentru o optimizare (indicatori, planuri, resturi, costuri, exporturi)."""
     utils = per_board_utilization(solution)
     offcuts = find_offcuts(solution, opts["kerf"], opts["min_offcut"])
@@ -394,6 +488,7 @@ def build_result(solution: Solution, stock: list[Board], pieces: list[Piece], op
     offcut_area = [0.0] * solution.boards_used
     for o in offcuts:
         offcut_area[o.board_index] += o.area_mm2
+    cut_list = cutting_lists(solution, pieces)
 
     boards = []
     for i, fig in enumerate(plot_solution(solution, offcuts)):
@@ -407,6 +502,7 @@ def build_result(solution: Solution, stock: list[Board], pieces: list[Piece], op
             "pieces": pieces_per_board[i],
             "reusable_m2": offcut_area[i] / 1_000_000,
             "cut_m": per_board_cut[i] / 1000,
+            "cut_list": cut_list[i],
         })
 
     stock_rows = offcut_stock_rows(solution, offcuts)
@@ -433,7 +529,9 @@ def build_result(solution: Solution, stock: list[Board], pieces: list[Piece], op
         ],
         "boards": boards,
         "csv_b64": text_to_base64(csv_text),
-        "json_b64": text_to_base64(export_json(solution, stock, pieces, opts, offcuts, costs)),
+        "json_b64": text_to_base64(export_json(solution, stock, pieces, opts, offcuts, costs, project)),
+        "kerf": opts["kerf"],
+        "date": datetime.now().strftime("%d.%m.%Y %H:%M"),
     }
 
 
@@ -444,6 +542,7 @@ def build_comparison(stock: list[Board], pieces: list[Piece], opts: dict) -> dic
 
     best = best_result(results)
     rows = []
+    plans = []
     for key, r in zip(ALGORITHMS, results):
         m = r["metrics"]
         rows.append({
@@ -461,9 +560,21 @@ def build_comparison(stock: list[Board], pieces: list[Piece], opts: dict) -> dic
             "unplaced": m.unplaced_count,
             "errors": r["validation_errors"],
         })
+        # Planurile acestui algoritm (imagini mai mici), pentru afisarea unul langa altul
+        utils = per_board_utilization(r["solution"])
+        plans.append({
+            "key": key,
+            "name": r["algorithm"],
+            "best": r is best,
+            "boards": [
+                {"image": figure_to_base64(fig, dpi=80), "utilization": utils[i]}
+                for i, fig in enumerate(plot_solution(r["solution"], r["offcuts"]))
+            ],
+        })
 
     return {
         "rows": rows,
+        "plans": plans,
         "lower_bound": results[0]["lower_bound"],
         "charts": [
             figure_to_base64(plot_comparison_utilization(results)),
@@ -569,6 +680,7 @@ def render_page(request: Request, settings: dict, stock_rows: list[dict],
         "messages": [],
         "result": None,
         "comparison": None,
+        "examples": EXAMPLES,
     }
     context.update(extra)
     return templates.TemplateResponse(request, "index.html", context)
@@ -623,6 +735,36 @@ async def submit(request: Request):
             return page(errors=[f"Eroare la citirea CSV: {e}"])
         return page(messages=[f"{len(piece_rows)} piese incarcate din CSV."])
 
+    # --- Exemple gata facute: inlocuim stocul si piesele ---
+    if action.startswith("example:"):
+        example = EXAMPLES.get(action.split(":", 1)[1])
+        if example is None:
+            return page(errors=["Exemplu necunoscut."])
+        stock_rows = [dict(r) for r in example["stock"]]
+        piece_rows = [dict(r) for r in example["pieces"]]
+        return page(messages=[f"Exemplul „{example['name']}” a fost incarcat: {example['description']}."])
+
+    # --- Salvare proiect: descarcam datele introduse, pagina ramane cum e ---
+    if action == "save_project":
+        content = json.dumps(project_data(settings, stock_rows, piece_rows), indent=2, ensure_ascii=False)
+        return Response(
+            content=content, media_type="application/json",
+            headers={"Content-Disposition": 'attachment; filename="proiect_cutoptim.json"'},
+        )
+
+    # --- Deschidere proiect salvat ---
+    if action == "load_project":
+        upload = form.get("project_file")
+        if upload is None or not getattr(upload, "filename", ""):
+            return page(errors=["Alege un fisier de proiect (.json)."])
+        try:
+            settings, stock_rows, piece_rows = parse_project(await upload.read())
+        except ValueError as e:
+            return page(errors=[f"Proiectul nu a putut fi deschis: {e}."])
+        return page(messages=[
+            f"Proiect deschis: {len(stock_rows)} tipuri de placi, {len(piece_rows)} tipuri de piese."
+        ])
+
     # --- Stocul dupa taiere: scadem placile folosite, adaugam resturile la INCEPUT ---
     if action == "add_offcuts":
         try:
@@ -661,4 +803,5 @@ async def submit(request: Request):
         return page(comparison=build_comparison(stock, pieces, opts))
 
     solution = ALGORITHMS[settings["algorithm"]].solve(stock, pieces, opts["kerf"])
-    return page(result=build_result(solution, stock, pieces, opts))
+    project = project_data(settings, stock_rows, piece_rows)
+    return page(result=build_result(solution, stock, pieces, opts, project))

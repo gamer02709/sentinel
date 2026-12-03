@@ -10,7 +10,9 @@ import re
 
 from fastapi.testclient import TestClient
 
-from app import app
+from app import ALGORITHMS, app, cutting_lists
+from cutting.models import Board, Piece
+from examples import EXAMPLES
 
 client = TestClient(app)
 
@@ -314,3 +316,114 @@ def test_comparison_and_benchmark_show_cutting():
     html = client.post("/", data=form_data("compare")).text
     assert "Tăiere (m)" in html and "Cost producție" in html
     assert "Tăiere (m)" in client.get("/benchmark").text
+
+
+# ---------------------------------------------------------------------
+# Exemple, proiect salvat, lista de tăiere, planuri în comparație, temă
+# ---------------------------------------------------------------------
+
+def test_every_example_loads_and_optimizes():
+    for key, ex in EXAMPLES.items():
+        html = client.post("/", data={"action": f"example:{key}", "kerf": "4", "algorithm": "maxrects"}).text
+        assert ex["name"] in html and "alert-error" not in html
+        assert f'value="{ex["pieces"][0]["id"]}"' in html
+
+        # exemplul trebuie să fie valid și să se poată optimiza fără piese neamplasate
+        data = form_data(
+            "optimize",
+            stock_label=[r["label"] for r in ex["stock"]],
+            stock_width=[r["width"] for r in ex["stock"]],
+            stock_height=[r["height"] for r in ex["stock"]],
+            stock_quantity=[r["quantity"] for r in ex["stock"]],
+            stock_cost=[r["cost"] for r in ex["stock"]],
+            piece_id=[r["id"] for r in ex["pieces"]],
+            piece_label=[r["label"] for r in ex["pieces"]],
+            piece_width=[r["width"] for r in ex["pieces"]],
+            piece_height=[r["height"] for r in ex["pieces"]],
+            piece_quantity=[r["quantity"] for r in ex["pieces"]],
+            piece_can_rotate=["1" if r["can_rotate"] else "0" for r in ex["pieces"]],
+        )
+        html = client.post("/", data=data).text
+        assert "Planuri de tăiere" in html
+        assert "nu au putut fi amplasate" not in html, key
+
+
+def test_unknown_example_shows_error():
+    html = client.post("/", data=form_data("example:nu_exista")).text
+    assert "Exemplu necunoscut" in html
+
+
+# Formularul paginii „înainte" de a deschide un proiect
+DEFAULT_FORM = {"kerf": "4", "algorithm": "maxrects", "piece_id": "P9", "piece_label": "Laterala",
+                "piece_width": "800", "piece_height": "500", "piece_quantity": "2", "piece_can_rotate": "0"}
+
+
+def test_save_and_load_project_round_trip():
+    data = form_data("save_project", kerf="3", cut_price="5")
+    response = client.post("/", data=data)
+    assert response.status_code == 200
+    assert "attachment" in response.headers["content-disposition"]
+    project = response.json()
+    assert project["format"] == "cutoptim2d-project"
+    assert project["settings"]["kerf"] == "3"
+    assert [r["id"] for r in project["pieces"]] == ["P1", "P2"]
+    assert project["pieces"][1]["can_rotate"] is False
+
+    # deschidem proiectul pornind de la pagina implicită: tabelele și setările se înlocuiesc
+    files = {"project_file": ("proiect.json", response.content, "application/json")}
+    html = client.post("/", data={"action": "load_project", **DEFAULT_FORM}, files=files).text
+    assert "Proiect deschis" in html
+    assert 'name="kerf" value="3"' in html
+    assert 'name="cut_price" value="5"' in html
+    assert 'value="Polita"' in html and 'value="Laterala"' not in html
+
+
+def test_result_json_can_be_reopened_as_project():
+    html = client.post("/", data=form_data("optimize")).text
+    exported = download_link(html, "plan_taiere.json")
+    files = {"project_file": ("plan_taiere.json", exported, "application/json")}
+    html = client.post("/", data={"action": "load_project", **DEFAULT_FORM}, files=files).text
+    assert "Proiect deschis" in html
+    assert 'value="Usa"' in html
+
+
+def test_load_invalid_project_shows_error():
+    for content in [b"nu e json", b'{"format": "altceva"}', b'{"format": "cutoptim2d-project", "stock": 3}']:
+        files = {"project_file": ("x.json", content, "application/json")}
+        html = client.post("/", data={"action": "load_project", **DEFAULT_FORM}, files=files).text
+        assert "Proiectul nu a putut fi deschis" in html
+    html = client.post("/", data={"action": "load_project", **DEFAULT_FORM}).text
+    assert "Alege un fisier de proiect" in html
+
+
+def test_cutting_list_under_each_board():
+    html = client.post("/", data=form_data("optimize")).text
+    assert html.count('class="data cut-list"') == html.count("Planul de tăiere pentru placa")
+    assert "Listă de tăiere — placa #1" in html
+    assert "600 × 800" in html   # dimensiunile cerute, nu cele după rotire
+
+
+def test_cutting_lists_count_every_placed_piece():
+    pieces = [Piece("A", 600, 800, 3, True, "Usa"), Piece("B", 300, 200, 5, True, "Polita")]
+    solution = ALGORITHMS["maxrects"].solve([Board(1000, 1000)], pieces, 4)
+    lists = cutting_lists(solution, pieces)
+    assert len(lists) == solution.boards_used
+    assert sum(r["count"] for rows in lists for r in rows) == len(solution.placements)
+    for rows in lists:
+        ids = [r["id"] for r in rows]
+        assert ids == sorted(ids)   # ordinea din tabelul de piese
+
+
+def test_comparison_shows_plans_side_by_side():
+    html = client.post("/", data=form_data("compare")).text
+    assert "Planurile, unul lângă altul" in html
+    assert html.count('class="card plan-col') == 4
+    assert html.count("Vezi planul complet") == 4
+
+
+def test_print_and_theme_controls_present():
+    html = client.post("/", data=form_data("optimize")).text
+    assert "data-print" in html and "Fișă de tăiere" in html
+    assert 'id="theme-toggle"' in client.get("/benchmark?seed=0").text
+    assert client.get("/static/theme.js").status_code == 200
+

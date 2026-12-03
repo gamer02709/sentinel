@@ -20,6 +20,28 @@
     <div class="layout">
       <div class="inputs">
 
+        <!-- ========== Exemple și proiect ========== -->
+        <section class="card toolbar">
+          <div class="toolbar-group">
+            <span class="toolbar-label">Încarcă exemplu</span>
+            {% for key, ex in examples.items() %}
+            <button type="submit" name="action" value="example:{{ key }}" class="btn btn-small btn-soft"
+                    formnovalidate title="{{ ex.description }}">{{ ex.name }}</button>
+            {% endfor %}
+          </div>
+          <div class="toolbar-group">
+            <span class="toolbar-label">Proiect</span>
+            <button type="submit" name="action" value="save_project" class="btn btn-small" formnovalidate
+                    title="Descarcă plăcile, piesele și setările într-un fișier JSON">⤓ Salvează</button>
+            {# Alegerea fișierului trimite formularul imediat (app.js) #}
+            <label class="btn btn-small" title="Deschide un proiect salvat sau un rezultat exportat în JSON">
+              ⤒ Deschide…
+              <input type="file" name="project_file" accept=".json,application/json" class="visually-hidden" data-auto-submit="load_project">
+            </label>
+            <button type="submit" name="action" value="load_project" class="visually-hidden" formnovalidate tabindex="-1" id="load-project-btn">Deschide</button>
+          </div>
+        </section>
+
         <!-- ========== 1. Plăcile din stoc ========== -->
         <section class="card">
           <div class="card-head">
@@ -27,7 +49,8 @@
             <button type="button" class="btn btn-soft" data-add-row="stock">+ Adaugă placă</button>
           </div>
           <p class="hint">Plăcile se folosesc <strong>în ordinea din listă</strong>: pune resturile primele ca să fie consumate întâi.
-            Câmpul „Bucăți” gol înseamnă stoc nelimitat.</p>
+            Câmpul „Bucăți” gol înseamnă stoc nelimitat.
+            Poți lipi rânduri copiate din Excel (Ctrl+V într-o celulă).</p>
 
           <div class="table-wrap">
             <table class="grid-table">
@@ -93,6 +116,8 @@
             </table>
           </div>
           <p class="empty" data-empty-for="piece" {% if rows %}hidden{% endif %}>Nicio piesă adăugată momentan.</p>
+          <p class="hint paste-hint">📋 <strong>Lipire din Excel:</strong> copiază celulele din Excel (de ex. coloanele ID, Denumire, Lățime, Înălțime, Bucăți)
+            și apasă Ctrl+V în celula de unde vrei să înceapă. Rândurile lipsă se adaugă singure; un rând de antet e sărit.</p>
 
           <details class="csv-box">
             <summary>Încarcă piese din CSV</summary>
@@ -154,6 +179,12 @@
     {% set lo = result.leftover %}
     {% set total = m.total_board_area_mm2 or 1 %}
     <section class="results" id="rezultate">
+      {# Apare doar la imprimare: antetul fișei de tăiere #}
+      <div class="print-only print-header">
+        <strong>Fișă de tăiere — CutOptim2D</strong>
+        <span>{{ result.date }} · algoritm {{ algorithms[settings.algorithm][0] }} · kerf {{ "%g"|format(result.kerf) }} mm ·
+          {{ result.metrics.boards_used }} plăci · utilizare {{ "%.1f"|format(result.metrics.utilization_percent) }}%</span>
+      </div>
       <div class="results-head">
         <div>
           <p class="eyebrow">Rezultat</p>
@@ -162,6 +193,7 @@
         <div class="downloads">
           <a class="btn btn-soft" download="plan_taiere.csv" href="data:text/csv;base64,{{ result.csv_b64 }}">⤓ CSV</a>
           <a class="btn btn-soft" download="plan_taiere.json" href="data:application/json;base64,{{ result.json_b64 }}">⤓ JSON</a>
+          <button type="button" class="btn btn-primary" data-print>🖨 Printează fișa</button>
         </div>
       </div>
 
@@ -279,7 +311,22 @@
               {{ "%.1f"|format(b.utilization) }}%
             </span>
           </figcaption>
-          <img src="data:image/png;base64,{{ b.image }}" alt="Planul de tăiere pentru placa {{ b.number }}" loading="lazy">
+          <img src="data:image/png;base64,{{ b.image }}" alt="Planul de tăiere pentru placa {{ b.number }}">
+          <table class="data cut-list">
+            <caption>Listă de tăiere — placa #{{ b.number }}</caption>
+            <thead><tr><th>ID</th><th>Denumire</th><th class="num">Dimensiuni (mm)</th><th class="num">Buc.</th><th>Rotită</th></tr></thead>
+            <tbody>
+              {% for c in b.cut_list %}
+              <tr>
+                <td><strong>{{ c.id }}</strong></td>
+                <td>{{ c.label }}</td>
+                <td class="num">{{ "%g"|format(c.width) }} × {{ "%g"|format(c.height) }}</td>
+                <td class="num">{{ c.count }}</td>
+                <td>{% if c.rotated %}<span class="rot">↻ da</span>{% else %}<span class="muted">nu</span>{% endif %}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
           <a class="btn btn-small btn-soft" download="placa_{{ b.number }}.png" href="data:image/png;base64,{{ b.image }}">⤓ PNG</a>
         </figure>
         {% endfor %}
@@ -336,6 +383,31 @@
       {% for r in comparison.rows if r.errors %}
         <div class="alert alert-error">{{ r.name }}: {{ r.errors|join("; ") }}</div>
       {% endfor %}
+
+      <div class="boards-head">
+        <h3>Planurile, unul lângă altul</h3>
+        <span class="legend">
+          <span><span class="swatch hatched"></span> piesă rotită</span>
+          <span><span class="swatch swatch-reusable"></span> rest reutilizabil</span>
+        </span>
+      </div>
+      <div class="plans-compare">
+        {% for plan in comparison.plans %}
+        <div class="card plan-col {% if plan.best %}plan-best{% endif %}">
+          <div class="plan-col-head">
+            <strong>{{ plan.name }}</strong>
+            {% if plan.best %}<span class="badge">Cel mai bun</span>{% endif %}
+            <span class="muted">{{ plan.boards|length }} plăci</span>
+          </div>
+          {% for b in plan.boards %}
+          <img src="data:image/png;base64,{{ b.image }}" alt="{{ plan.name }}: placa {{ loop.index }}" loading="lazy">
+          {% else %}
+          <p class="hint">Nicio placă folosită.</p>
+          {% endfor %}
+          <button type="submit" name="action" value="optimize:{{ plan.key }}" class="btn btn-small btn-soft">Vezi planul complet</button>
+        </div>
+        {% endfor %}
+      </div>
 
       <div class="charts">
         {% for chart in comparison.charts %}

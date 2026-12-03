@@ -1,5 +1,6 @@
 // Puțin JavaScript doar pentru comoditate în pagină:
-// adăugare / ștergere rânduri, un mic rezumat și starea „Se calculează...".
+// adăugare / ștergere rânduri, lipire din Excel, un mic rezumat,
+// deschiderea unui proiect, butonul de imprimare și starea „Se calculează...".
 // Toate calculele de tăiere se fac pe server, în Python.
 
 const tables = {
@@ -43,14 +44,59 @@ function updateSummary() {
 // Butoanele „+ Adaugă": copiază rândul din <template>.
 document.querySelectorAll("[data-add-row]").forEach((button) => {
   button.addEventListener("click", () => {
-    const name = button.dataset.addRow;
-    const row = document.getElementById(`${name}-template`).content.firstElementChild.cloneNode(true);
-    if (name === "piece") row.querySelector('[name="piece_id"]').value = nextPieceId();
-    tables[name].appendChild(row);
+    const row = newRow(button.dataset.addRow);
     row.querySelector("input:not([name$='_id'])").focus();
     updateEmptyHints();
   });
 });
+
+// Un rând nou, copiat din <template> (pentru piese primește și un ID liber).
+function newRow(name) {
+  const row = document.getElementById(`${name}-template`).content.firstElementChild.cloneNode(true);
+  if (name === "piece") row.querySelector('[name="piece_id"]').value = nextPieceId();
+  tables[name].appendChild(row);
+  return row;
+}
+
+// Valoarea unei celule din Excel pentru un <select> Da/Nu (rotire).
+function yesNo(text) {
+  return ["0", "nu", "no", "false", "fals"].includes(text.toLowerCase()) ? "0" : "1";
+}
+
+// Lipire din Excel: Excel copiază celulele ca text, cu Tab între coloane și
+// rând nou între rânduri. Le punem în tabel începând cu celula în care s-a lipit;
+// dacă nu mai sunt rânduri, le adăugăm. Un rând de antet (text în loc de număr) e sărit.
+function pasteCells(event, name) {
+  const text = event.clipboardData.getData("text/plain");
+  if (!text.includes("\t") && !text.trim().includes("\n")) return;  // o singură valoare: lipire normală
+  event.preventDefault();
+
+  const lines = text.replace(/\r/g, "").split("\n").filter((line) => line.trim() !== "");
+  const body = tables[name];
+  let rowIndex = event.target.closest("tr").rowIndex - 1;   // -1: rândul de antet
+  const colIndex = event.target.closest("td").cellIndex;
+
+  lines.forEach((line, i) => {
+    const cells = line.split("\t").map((c) => c.trim());
+    const sample = document.getElementById(`${name}-template`).content.firstElementChild;
+    const isHeader = cells.some((c, j) => {
+      const field = sample.cells[colIndex + j]?.querySelector("input");
+      return field?.type === "number" && c !== "" && isNaN(Number(c.replace(",", ".")));
+    });
+    if (i === 0 && isHeader) return;
+
+    const row = body.rows[rowIndex] || newRow(name);
+    rowIndex++;
+    cells.forEach((value, j) => {
+      const field = row.cells[colIndex + j]?.querySelector("input, select");
+      if (!field) return;
+      if (field.tagName === "SELECT") field.value = yesNo(value);
+      else if (field.type === "number") field.value = value.replace(/\s/g, "").replace(",", ".");
+      else field.value = value;
+    });
+  });
+  updateEmptyHints();
+}
 
 // Butonul „Șterge tot" (piese).
 document.querySelectorAll("[data-clear]").forEach((button) => {
@@ -61,7 +107,8 @@ document.querySelectorAll("[data-clear]").forEach((button) => {
 });
 
 // Butoanele ✕ (un singur „ascultător" pe tabel, merge și pentru rândurile noi).
-Object.values(tables).forEach((body) => {
+Object.entries(tables).forEach(([name, body]) => {
+  body.addEventListener("paste", (event) => pasteCells(event, name));
   body.addEventListener("click", (event) => {
     if (event.target.classList.contains("remove-row")) {
       event.target.closest("tr").remove();
@@ -74,7 +121,8 @@ Object.values(tables).forEach((body) => {
 // Cât timp serverul calculează, arătăm pe buton că se lucrează.
 document.getElementById("main-form").addEventListener("submit", (event) => {
   const button = event.submitter;
-  if (button && button.value !== "upload") {
+  // „Salvează" descarcă un fișier și pagina rămâne, deci nu arătăm „Se calculează…"
+  if (button && !["upload", "save_project", "load_project"].includes(button.value)) {
     button.classList.add("loading");
     button.dataset.label = button.textContent;
     button.textContent = "Se calculează…";
@@ -87,6 +135,21 @@ window.addEventListener("pageshow", () => {
     b.classList.remove("loading");
     b.textContent = b.dataset.label;
   });
+});
+
+// „Deschide proiect": după alegerea fișierului, trimitem formularul direct.
+document.querySelectorAll("[data-auto-submit]").forEach((input) => {
+  input.addEventListener("change", () => {
+    if (input.files.length) {
+      const form = document.getElementById("main-form");
+      form.requestSubmit(document.getElementById("load-project-btn"));
+    }
+  });
+});
+
+// „Printează fișa": fișa de tăiere arată bine pe hârtie datorită regulilor @media print din CSS.
+document.querySelectorAll("[data-print]").forEach((button) => {
+  button.addEventListener("click", () => window.print());
 });
 
 updateEmptyHints();

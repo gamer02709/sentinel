@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}CutOptim2D — Optimizare tăiere plăci{% endblock %}</title>
   <link rel="stylesheet" href="{{ url_for('static', path='style.css') }}">
+  <script src="{{ url_for('static', path='theme.js') }}"></script>
 </head>
 <body>
 
@@ -26,6 +27,7 @@
     <nav class="nav">
       <a href="/" class="{% if active_page == 'optimize' %}active{% endif %}">Optimizare</a>
       <a href="/benchmark" class="{% if active_page == 'benchmark' %}active{% endif %}">Benchmark</a>
+      <button type="button" id="theme-toggle" class="theme-toggle" aria-label="Schimbă tema">☾</button>
     </nav>
   </div>
 </header>

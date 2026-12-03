@@ -8,7 +8,13 @@ Application for optimizing the usage of MDF, PAL (chipboard) or similar flat mat
 - **Mixed board stock** — several board types at once (e.g. offcuts + full sheets), each with its own size, quantity (empty = unlimited) and cost; boards are used in list order
 - **Visual cutting plans** with matplotlib (color-coded pieces, rotation indicators)
 - **Reusable offcuts** — leftover material is split into reusable offcuts (both sides ≥ a minimum size) and real scrap; offcuts are drawn on the plans and can be put back into the stock with one click
-- **Algorithm comparison** — utilization, material breakdown (pieces / offcuts / scrap), board count and execution time charts
+- **Algorithm comparison** — utilization, material breakdown (pieces / offcuts / scrap), board count and execution time charts, plus the cutting plans of all algorithms side by side
+- **Cutting list per board** — under each plan: which pieces go on that board (ID, name, size, count, rotated)
+- **Printable cutting sheet** — "Print" button; one board per A4 page with its plan and cutting list (print stylesheet, no PDF library)
+- **Ready-made examples** — kitchen, wardrobe and a large mixed order, loaded with one click
+- **Paste from Excel** — copy cells in Excel and press Ctrl+V in a table cell; missing rows are added, a header row is skipped
+- **Save / open project** — download the entered data (settings, stock, pieces) as JSON and open it later; an exported result JSON can be opened too
+- **Dark mode** — toggle in the header (follows the system setting by default; printing is always light)
 - **Cutting cost** — estimated cut length per board (shared cuts between adjacent pieces counted once) × price per metre; production cost = material + cutting, used to pick the best algorithm
 - **Theoretical lower bound** — minimum possible number of boards and cost; shows when a result is provably optimal (board count)
 - **Benchmark page** (`/benchmark`) — all algorithms on 6 reproducible datasets (fixed seeds), with per-set tables, charts and a summary
@@ -72,11 +78,13 @@ print([b.label or "full sheet" for b in solution.sheets])
 
 ```
 app.py                    # FastAPI web UI (routes + form handling, no algorithm logic)
+examples.py               # Ready-made example orders for the "Load example" buttons
 templates/base.html       # Shared layout (header, navigation)
 templates/index.html      # Optimization page (Jinja2 template)
 templates/benchmark.html  # Benchmark page
 static/style.css          # Styling
-static/app.js             # Small script: add / remove rows in the pieces table
+static/app.js             # Small script: add / remove rows, paste from Excel, open project, print
+static/theme.js           # Light / dark theme toggle
 cutting/
   models.py               # Dataclasses: Board, Piece, Placement, Solution
   algorithms/

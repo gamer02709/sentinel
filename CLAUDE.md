@@ -24,7 +24,7 @@ Construiești TOT proiectul: algoritmi, indicatori, vizualizare și interfață.
 
 \- `matplotlib` pentru TOATE graficele (planuri de tăiere și comparații)
 
-\- `fastapi` + `uvicorn` pentru interfață web; pagina HTML generată cu `jinja2` (`templates/`), stil în `static/style.css`, JS minim în `static/app.js` (doar adăugare/ștergere rânduri)
+\- `fastapi` + `uvicorn` pentru interfață web; pagina HTML generată cu `jinja2` (`templates/`), stil în `static/style.css`, JS minim în `static/app.js` (doar comodități: adăugare/ștergere rânduri, lipire din Excel, deschidere proiect, buton de imprimare) și `static/theme.js` (tema luminoasă/întunecată); calculele rămân în Python
 
 \- Figurile matplotlib se trimit în pagină ca PNG base64 (`<img src="data:image/png;base64,...">`)
 
@@ -40,13 +40,15 @@ Construiești TOT proiectul: algoritmi, indicatori, vizualizare și interfață.
 
 &#x20;   app.py                  # interfața FastAPI (rute + citire formular, fără logică de algoritm)
 
+&#x20;   examples.py             # exemple de comenzi pentru butoanele „Încarcă exemplu”
+
 &#x20;   templates/base.html     # antet + meniu, comun paginilor
 
 &#x20;   templates/index.html    # pagina de optimizare (Jinja2)
 
 &#x20;   templates/benchmark.html # pagina de benchmark (GET /benchmark)
 
-&#x20;   static/style.css, app.js
+&#x20;   static/style.css, app.js, theme.js
 
 &#x20;   cutting/
 
@@ -144,7 +146,7 @@ Construiești TOT proiectul: algoritmi, indicatori, vizualizare și interfață.
 
 \## Interfață (FastAPI + HTML/CSS)
 
-\- Un singur formular HTML (POST /); butonul apăsat trimite câmpul `action` (optimize, optimize:<algoritm>, compare, upload, add\_offcuts).
+\- Un singur formular HTML (POST /); butonul apăsat trimite câmpul `action` (optimize, optimize:<algoritm>, compare, upload, add\_offcuts, example:<cheie>, save\_project, load\_project).
 
 \- Tabele editabile pentru stocul de plăci și pentru piese (rânduri adăugate/șterse din JS); încărcare piese din CSV.
 
@@ -152,7 +154,13 @@ Construiești TOT proiectul: algoritmi, indicatori, vizualizare și interfață.
 
 \- Cost producție = cost material + metri de tăiere × preț/m; „cel mai bun” algoritm se alege după el.
 
-\- Buton/secțiune "Compară algoritmii": tabel + grafice de comparație.
+\- Buton/secțiune "Compară algoritmii": tabel + grafice de comparație + planurile tuturor algoritmilor unul lângă altul.
+
+\- Sub fiecare plan: lista de tăiere a plăcii (piese grupate: id, denumire, dimensiuni cerute, bucăți, rotită). Fișa de tăiere se printează din CSS (`@media print`): o placă pe pagină A4, fără meniuri și butoane.
+
+\- Proiect = setări + rândurile tabelelor, salvat/deschis ca JSON (`format: cutoptim2d-project`); JSON-ul de rezultat conține proiectul sub cheia `project`, deci poate fi și el redeschis.
+
+\- Tema întunecată schimbă doar variabilele CSS (`:root[data-theme="dark"]`, doar pe ecran); imaginile matplotlib rămân pe fond deschis, ca pe hârtie.
 
 \- Rezultat: figura fiecărei plăci, indicatori pe placă și total, avertisment pentru piesele neamplasate.
 
