@@ -31,6 +31,14 @@
     </nav>
   </div>
 </header>
+{# Planul / graficul mărit la clic (zoom.js). E înaintea conținutului, ca să meargă și cât timp planurile încă sosesc în flux. #}
+<dialog id="zoom-dialog" class="zoom-dialog" aria-label="Imagine mărită">
+  <img alt="">
+  <p class="zoom-caption"></p>
+  <button type="button" class="btn zoom-close">Închide (Esc)</button>
+</dialog>
+<script src="{{ url_for('static', path='zoom.js') }}"></script>
+
 {% block content %}{% endblock %}
 
 {% block scripts %}{% endblock %}

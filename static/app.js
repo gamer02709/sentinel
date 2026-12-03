@@ -190,3 +190,117 @@ const resultsWatcher = new MutationObserver(() => {
 });
 resultsWatcher.observe(document.body, { childList: true, subtree: true });
 document.addEventListener("DOMContentLoaded", () => resultsWatcher.disconnect());
+
+// ---------------------------------------------------------------------
+// Contor cât timp planurile sosesc în flux: „Se desenează planurile… 31 / 93".
+// Indicatorul are data-total; fiecare plan/grafic sosit are atributul data-drawn.
+// ---------------------------------------------------------------------
+let progressPending = false;
+const progressWatcher = new MutationObserver(() => {
+  if (progressPending) return;
+  progressPending = true;
+  requestAnimationFrame(() => {             // cel mult o actualizare pe cadru
+    progressPending = false;
+    const counter = document.querySelector("[data-progress-count]");
+    const loading = counter?.closest("[data-total]");
+    if (!loading) return;
+    const drawn = document.querySelectorAll("[data-drawn]").length;
+    counter.textContent = `${drawn} / ${loading.dataset.total}`;
+  });
+});
+progressWatcher.observe(document.body, { childList: true, subtree: true });
+document.addEventListener("DOMContentLoaded", () => progressWatcher.disconnect());
+
+// ---------------------------------------------------------------------
+// Algoritmul pas cu pas.
+// Toate piesele sunt deja desenate (SVG din matplotlib), fiecare cu id-ul
+// pasului ei: step-<n> și step-<n>-label. La pasul k arătăm piesele 1..k,
+// marcăm piesa k și afișăm placa pe care a ajuns. Calculul l-a făcut serverul.
+// ---------------------------------------------------------------------
+function setupAnimation(root) {
+  const steps = JSON.parse(document.getElementById("animation-data").textContent);
+  const slider = root.querySelector("[data-anim-slider]");
+  const playButton = root.querySelector('[data-anim="play"]');
+  const boards = [...root.querySelectorAll(".anim-board")];
+  const chips = [...root.querySelectorAll("[data-step]")];
+  let current = 0;
+  let timer = null;
+
+  function pieceParts(n) {
+    return [document.getElementById(`step-${n}`), document.getElementById(`step-${n}-label`)];
+  }
+
+  // Placa de afișat: a piesei curente sau, dacă nu a încăput, ultima placă folosită înainte.
+  function boardFor(k) {
+    for (let i = k; i >= 1; i--) if (steps[i - 1].board) return steps[i - 1].board;
+    return 1;
+  }
+
+  function show(k) {
+    current = Math.max(0, Math.min(steps.length, k));
+    steps.forEach((step, i) => {
+      for (const part of pieceParts(step.number)) {
+        if (!part) continue;
+        part.style.display = i < current ? "" : "none";
+        part.classList.toggle("current", i === current - 1);
+      }
+    });
+    const board = boardFor(current);
+    boards.forEach((b) => { b.hidden = Number(b.dataset.board) !== board; });
+    chips.forEach((chip, i) => {
+      chip.classList.toggle("done", i < current - 1);
+      chip.classList.toggle("current", i === current - 1);
+    });
+    chips[current - 1]?.scrollIntoView({ block: "nearest" });
+
+    slider.value = current;
+    root.querySelector("[data-anim-counter]").textContent = `Pasul ${current} / ${steps.length}`;
+    root.querySelector("[data-anim-board]").textContent = boards.length ? `· placa #${board} din ${boards.length}` : "";
+    root.querySelector("[data-anim-text]").textContent = current
+      ? `Pasul ${current}: ${steps[current - 1].text}`
+      : "Piesele sunt sortate. Apasă ▶ sau săgeata → pentru primul pas.";
+    if (current === steps.length) stop();
+  }
+
+  function stop() {
+    clearInterval(timer);
+    timer = null;
+    playButton.textContent = "▶ Pornește";
+  }
+
+  function play() {
+    if (timer) return stop();
+    if (current === steps.length) show(0);   // de la capăt
+    playButton.textContent = "⏸ Oprește";
+    timer = setInterval(() => show(current + 1), Number(root.querySelector("[data-anim-speed]").value));
+  }
+
+  root.addEventListener("click", (event) => {
+    const action = event.target.closest("[data-anim]")?.dataset.anim;
+    const chip = event.target.closest("[data-step]");
+    if (action === "play") return play();
+    if (action || chip) stop();
+    if (action === "first") show(0);
+    if (action === "prev") show(current - 1);
+    if (action === "next") show(current + 1);
+    if (action === "last") show(steps.length);
+    if (chip) show(Number(chip.dataset.step));
+  });
+  slider.addEventListener("input", () => { stop(); show(Number(slider.value)); });
+  root.querySelector("[data-anim-speed]").addEventListener("change", () => { if (timer) { stop(); play(); } });
+
+  // Săgețile ← → schimbă pasul (doar când nu se scrie într-un câmp)
+  document.addEventListener("keydown", (event) => {
+    if (event.target.closest("input:not([type=range]), select, textarea")) return;
+    if (event.key === "ArrowRight") { event.preventDefault(); stop(); show(current + 1); }
+    if (event.key === "ArrowLeft") { event.preventDefault(); stop(); show(current - 1); }
+  });
+
+  show(0);
+}
+
+// Secțiunea „pas cu pas" vine după acest script, deci o pornim când pagina e completă.
+document.addEventListener("DOMContentLoaded", () => {
+  const root = document.getElementById("animation");
+  if (root) setupAnimation(root);
+});

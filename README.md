@@ -24,6 +24,8 @@ Application for optimizing the usage of MDF, PAL (chipboard) or similar flat mat
 - **Validation** — automatic correctness checking (no overlaps, no out-of-bounds pieces)
 - **Inline input errors** — every invalid cell is outlined in red with its message right under it (server-side validation, all errors at once)
 - **Large orders** — up to 2000 pieces; plans are drawn and freed one at a time, and the comparison shows at most 6 plan thumbnails per algorithm
+- **Step-by-step animation** — "▶ Step by step" replays how an algorithm places each piece (sort order, chosen position, new boards, unplaced pieces); each board is one matplotlib SVG and the page only shows/hides pieces (← → keys work)
+- **Click to enlarge** — any plan or chart opens full screen (handy on a projector)
 - **Streamed results** — the page is sent as a stream: metrics and tables appear right after the calculation (under a second), and the cutting plans appear one by one while they are being drawn
 
 ## Installation
@@ -88,6 +90,7 @@ templates/benchmark.html  # Benchmark page
 static/style.css          # Styling
 static/app.js             # Small script: add / remove rows, paste from Excel, open project, print
 static/theme.js           # Light / dark theme toggle
+static/zoom.js            # Click a plan or chart to enlarge it
 cutting/
   models.py               # Dataclasses: Board, Piece, Placement, Solution
   algorithms/
@@ -100,6 +103,7 @@ cutting/
   metrics.py              # Utilization %, waste, cost, time
   geometry.py             # Free rectangles (shared by MaxRects and offcuts)
   bounds.py               # Theoretical lower bound (min boards, min cost)
+  steps.py                # Algorithm steps for the step-by-step animation
   cuts.py                 # Cut length and cutting cost
   offcuts.py              # Reusable offcuts vs real scrap
   plotting.py             # Matplotlib functions (return Figure)
@@ -113,6 +117,7 @@ tests/
   test_offcuts.py         # Tests for reusable offcuts
   test_bounds.py          # Tests for the theoretical lower bound
   test_cuts.py            # Tests for cut length / cutting cost
+  test_steps.py           # Tests for the algorithm steps (animation)
   test_app.py             # Tests for the web interface (FastAPI TestClient)
 docs/
   ALGORITHMS.md           # Algorithm explanations (in Romanian)

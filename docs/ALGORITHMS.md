@@ -28,6 +28,16 @@ Utilizatorul poate da **mai multe tipuri de plăci** deodată, fiecare cu dimens
 
 ---
 
+### Cum arăți algoritmul la prezentare: „▶ Pas cu pas”
+
+Butonul **▶ Pas cu pas** (din rezultat sau din comparație, pentru fiecare algoritm) arată
+exact pașii de mai sus: întâi ordinea pieselor după sortare, apoi, la fiecare pas, unde
+ajunge piesa (placa, poziția, dacă e rotită) și când se deschide o placă nouă din stoc.
+Pașii se refac din rezultat (`cutting/steps.py`): algoritmii adaugă amplasările în ordinea
+în care le fac, deci nu a fost nevoie să-i modificăm. Fiecare placă e desenată o singură dată
+cu matplotlib (SVG), iar pagina doar ascunde piesele care n-au fost puse încă.
+Săgețile ← → de pe tastatură schimbă pasul. Merge până la 300 de piese.
+
 ## 1. NFDH — Next Fit Decreasing Height
 
 ### Ideea

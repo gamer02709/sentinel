@@ -24,7 +24,7 @@ Construiești TOT proiectul: algoritmi, indicatori, vizualizare și interfață.
 
 \- `matplotlib` pentru TOATE graficele (planuri de tăiere și comparații)
 
-\- `fastapi` + `uvicorn` pentru interfață web; pagina HTML generată cu `jinja2` (`templates/`), stil în `static/style.css`, JS minim în `static/app.js` (doar comodități: adăugare/ștergere rânduri, lipire din Excel, deschidere proiect, buton de imprimare) și `static/theme.js` (tema luminoasă/întunecată); calculele rămân în Python
+\- `fastapi` + `uvicorn` pentru interfață web; pagina HTML generată cu `jinja2` (`templates/`), stil în `static/style.css`, JS minim în `static/app.js` (doar comodități: adăugare/ștergere rânduri, lipire din Excel, deschidere proiect, buton de imprimare, contor la încărcare, animația pas cu pas = doar ascunde/arată piese), `static/theme.js` (tema luminoasă/întunecată) și `static/zoom.js` (plan mărit la clic, `<dialog>`); calculele rămân în Python
 
 \- Figurile matplotlib se trimit în pagină ca PNG base64 (`<img src="data:image/png;base64,...">`)
 
@@ -48,7 +48,7 @@ Construiești TOT proiectul: algoritmi, indicatori, vizualizare și interfață.
 
 &#x20;   templates/benchmark.html # pagina de benchmark (GET /benchmark)
 
-&#x20;   static/style.css, app.js, theme.js
+&#x20;   static/style.css, app.js, theme.js, zoom.js
 
 &#x20;   cutting/
 
@@ -77,6 +77,8 @@ Construiești TOT proiectul: algoritmi, indicatori, vizualizare și interfață.
 &#x20;     bounds.py             # limita inferioară teoretică: nr. minim de plăci, cost minim
 
 &#x20;     cuts.py               # lungimea de tăiere (tăieturi comune numărate o dată) și costul tăierii
+
+&#x20;     steps.py              # pașii unui algoritm (ordinea după sortare + unde ajunge fiecare piesă), pentru animație
 
 &#x20;     plotting.py           # funcții matplotlib (returnează Figure)
 
@@ -146,7 +148,7 @@ Construiești TOT proiectul: algoritmi, indicatori, vizualizare și interfață.
 
 \## Interfață (FastAPI + HTML/CSS)
 
-\- Un singur formular HTML (POST /); butonul apăsat trimite câmpul `action` (optimize, optimize:<algoritm>, compare, upload, add\_offcuts, example:<cheie>, save\_project, load\_project).
+\- Un singur formular HTML (POST /); butonul apăsat trimite câmpul `action` (optimize, optimize:<algoritm>, compare, upload, add\_offcuts, example:<cheie>, save\_project, load\_project, animate, animate:<algoritm>).
 
 \- Tabele editabile pentru stocul de plăci și pentru piese (rânduri adăugate/șterse din JS); încărcare piese din CSV.
 
@@ -171,6 +173,8 @@ Construiești TOT proiectul: algoritmi, indicatori, vizualizare și interfață.
 \- Limite pentru comenzi mari (în `app.py`): `MAX\_TOTAL\_PIECES` bucăți în total, `MAX\_COMPARE\_PLANS` planuri mici pe algoritm în comparație, `MAX\_FORM\_FIELDS` câmpuri în formular. Figurile se desenează și se închid pe rând (`iter\_board\_figures`), nu toate odată.
 
 \- Pagina de optimizare se trimite în flux (`StreamingResponse` + `template.stream()`): indicatorii apar imediat, planurile și graficele sunt generatoare desenate abia când șablonul ajunge la ele. Desenul trece prin `draw\_pngs` (sub `PLOT\_LOCK`, pyplot nu e sigur pe mai multe fire). `app.js` se încarcă înainte de rezultate; indicatorul „Se desenează…” dispare din CSS (`body:has(.stream-done)`).
+
+\- „Pas cu pas”: fiecare placă e desenată o dată cu `plot\_board(..., gids=...)` și trimisă ca SVG; piesa pasului n are id-ul `step-<n>` (eticheta `step-<n>-label`); `app.js` doar ascunde piesele cu pas > pasul curent. Descrierea pașilor o face serverul (JSON în pagină). Limită: `MAX\_ANIMATION\_STEPS`.
 
 \- Export rezultat în CSV/JSON și PNG pentru fiecare placă, ca linkuri `data:` în pagină (conțin exact rezultatul afișat, nu se recalculează).
 

@@ -69,6 +69,7 @@ def plot_board(
     board_index: int,
     utilization_percent: float,
     offcuts: list[Offcut] | None = None,
+    gids: list[str] | None = None,
 ) -> Figure:
     """Desenează planul de tăiere al unei singure plăci.
 
@@ -78,6 +79,9 @@ def plot_board(
         board_index: indexul plăcii (pentru titlu).
         utilization_percent: procentul de utilizare al plăcii.
         offcuts: resturile reutilizabile de pe placă (desenate verde, punctat).
+        gids: opțional, câte un id pentru fiecare piesă (în ordinea din `placements`).
+            La salvarea ca SVG, piesa și eticheta ei primesc id-urile `<gid>` și
+            `<gid>-label`; animația „pas cu pas” le ascunde / afișează după id.
 
     Returns:
         Obiect matplotlib Figure.
@@ -113,13 +117,14 @@ def plot_board(
                 color=OFFCUT_EDGE, fontweight="bold", zorder=1.6,
             )
 
-    for p in placements:
+    for i, p in enumerate(placements):
+        gid = gids[i] if gids else None
         ax.add_patch(patches.Rectangle(
             (p.x, p.y), p.width, p.height,
             linewidth=0.8, edgecolor=EDGE,
             facecolor=_color_for_piece(p.piece_id),
             hatch="//" if p.rotated else None,   # piesele rotite sunt hașurate
-            zorder=2,
+            zorder=2, gid=gid,
         ))
 
         # Etichetă în centrul piesei, doar dacă piesa e destul de mare
@@ -135,6 +140,7 @@ def plot_board(
                 fontweight="bold", color=TEXT, zorder=3,
                 bbox=dict(boxstyle="round,pad=0.2", facecolor="white",
                           edgecolor="none", alpha=0.75),
+                gid=f"{gid}-label" if gid else None,
             )
 
     ax.set_xlim(0, board.width)

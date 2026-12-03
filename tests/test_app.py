@@ -143,7 +143,7 @@ def test_downloads_match_the_displayed_result():
 
     # linkul PNG descarcă imaginea afișată (o ia din <img id="plan-1"> la clic)
     assert 'download="placa_1.png" href="#" data-png-from="plan-1"' in html
-    image = re.search(r'id="plan-1" src="data:image/png;base64,([^"]+)"', html).group(1)
+    image = re.search(r'id="plan-1" class="zoomable" src="data:image/png;base64,([^"]+)"', html).group(1)
     assert base64.b64decode(image)[:4] == b"\x89PNG"
 
 
@@ -489,3 +489,44 @@ def test_comparison_shows_at_most_a_few_plans_per_algorithm():
     images = html.count('alt="NFDH: placa')
     assert images == MAX_COMPARE_PLANS
     assert "+ încă" in html
+
+
+# ---------------------------------------------------------------------
+# Pas cu pas, plan mărit, contor la încărcare
+# ---------------------------------------------------------------------
+
+def test_animation_page_has_one_svg_per_board_and_all_steps():
+    html = client.post("/", data=form_data("animate")).text
+    assert 'id="animation"' in html
+    data = json.loads(re.search(r'<script type="application/json" id="animation-data">(.*?)</script>', html, re.S).group(1))
+    assert len(data) == 6                                  # 2 + 4 bucăți
+    assert [s["number"] for s in data] == list(range(1, 7))
+    boards = re.findall(r'<div class="anim-board"[^>]*>\s*<svg', html)
+    assert len(boards) == html.count('class="anim-board"') >= 1   # un SVG matplotlib pe placă
+    # fiecare piesă din SVG are id-ul pasului ei
+    for s in data:
+        assert f'id="step-{s["number"]}"' in html
+    assert "→ placa #1" in data[0]["text"]
+
+
+def test_animation_for_another_algorithm_from_comparison():
+    html = client.post("/", data=form_data("animate:nfdh")).text
+    assert "Pas cu pas" in html and "Next Fit Decreasing Height" in html
+    assert "înălțime, descrescător" in html
+
+
+def test_animation_refuses_too_many_pieces():
+    from app import MAX_ANIMATION_STEPS
+    html = client.post("/", data=form_data("animate", piece_quantity=[str(MAX_ANIMATION_STEPS), "1"])).text
+    assert "Animatia pas cu pas merge pana la" in html
+    assert 'id="animation"' not in html
+
+
+def test_plans_are_zoomable_and_counted_while_streaming():
+    html = client.post("/", data=form_data("optimize")).text
+    assert 'id="zoom-dialog"' in html
+    assert html.count('class="zoomable"') >= html.count("data-drawn") >= 1
+    assert re.search(r'class="stream-loading" data-total="\d+"', html)
+    html = client.post("/", data=form_data("compare")).text
+    total = int(re.search(r'class="stream-loading" data-total="(\d+)"', html).group(1))
+    assert total == html.count("data-drawn")

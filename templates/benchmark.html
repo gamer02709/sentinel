@@ -65,7 +65,7 @@
         apoi cel mai puțin deșeu real. „Nr. optim de plăci” = a folosit exact minimul teoretic, deci nu se putea mai bine.</p>
     </div>
 
-    <div class="card chart"><img src="data:image/png;base64,{{ bench.summary_chart }}" alt="Utilizarea fiecărui algoritm pe fiecare set de date"></div>
+    <div class="card chart"><img class="zoomable" src="data:image/png;base64,{{ bench.summary_chart }}" alt="Utilizarea fiecărui algoritm pe fiecare set de date"></div>
 
     <!-- ========== Fiecare set de date ========== -->
     {% for s in bench.sets %}
@@ -101,7 +101,7 @@
           </table>
         </div>
       </div>
-      <img class="bench-chart" src="data:image/png;base64,{{ s.chart }}" alt="Împărțirea materialului pentru setul {{ s.name }}" loading="lazy">
+      <img class="zoomable bench-chart" src="data:image/png;base64,{{ s.chart }}" alt="Împărțirea materialului pentru setul {{ s.name }}" loading="lazy">
     </div>
     {% endfor %}
   </section>

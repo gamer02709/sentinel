@@ -247,6 +247,7 @@
         <div class="downloads">
           <a class="btn btn-soft" download="plan_taiere.csv" href="data:text/csv;base64,{{ result.csv_b64 }}">⤓ CSV</a>
           <a class="btn btn-soft" download="plan_taiere.json" href="data:application/json;base64,{{ result.json_b64 }}">⤓ JSON</a>
+          <button type="submit" name="action" value="animate" class="btn btn-soft">▶ Pas cu pas</button>
           <button type="button" class="btn btn-primary" data-print>🖨 Printează fișa</button>
         </div>
       </div>
@@ -355,10 +356,10 @@
       </div>
       {# Indicatorul e scris ÎNAINTE de planuri (ca să se vadă cât timp sosesc), dar CSS (order)
          îl afișează la finalul secțiunii; îl ascunde când apare .stream-done. #}
-      <p class="stream-loading"><span class="spinner"></span> Se desenează planurile…</p>
+      <p class="stream-loading" data-total="{{ m.boards_used }}"><span class="spinner"></span> Se desenează planurile… <span data-progress-count>0 / {{ m.boards_used }}</span></p>
       <div class="boards">
         {% for b in result.boards %}
-        <figure class="board card">
+        <figure class="board card" data-drawn>
           <figcaption>
             <div>
               <strong>#{{ b.number }} {{ b.name }}</strong>
@@ -368,7 +369,7 @@
               {{ "%.1f"|format(b.utilization) }}%
             </span>
           </figcaption>
-          <img id="plan-{{ b.number }}" src="data:image/png;base64,{{ b.image }}" alt="Planul de tăiere pentru placa {{ b.number }}">
+          <img id="plan-{{ b.number }}" class="zoomable" src="data:image/png;base64,{{ b.image }}" alt="Planul de tăiere pentru placa {{ b.number }}">
           <table class="data cut-list">
             <caption>Listă de tăiere — placa #{{ b.number }}</caption>
             <thead><tr><th>ID</th><th>Denumire</th><th class="num">Dimensiuni (mm)</th><th class="num">Buc.</th><th>Rotită</th></tr></thead>
@@ -450,7 +451,7 @@
           <span><span class="swatch swatch-reusable"></span> rest reutilizabil</span>
         </span>
       </div>
-      <p class="stream-loading"><span class="spinner"></span> Se desenează planurile și graficele…</p>
+      <p class="stream-loading" data-total="{{ comparison.draw_total }}"><span class="spinner"></span> Se desenează planurile și graficele… <span data-progress-count>0 / {{ comparison.draw_total }}</span></p>
       <div class="plans-compare">
         {% for plan in comparison.plans %}
         <div class="card plan-col {% if plan.best %}plan-best{% endif %}">
@@ -460,24 +461,90 @@
             <span class="muted">{{ plan.total_boards }} plăci</span>
           </div>
           {% for b in plan.boards %}
-          <img src="data:image/png;base64,{{ b.image }}" alt="{{ plan.name }}: placa {{ loop.index }}" loading="lazy">
+          <img class="zoomable" data-drawn src="data:image/png;base64,{{ b.image }}" alt="{{ plan.name }}: placa {{ loop.index }}" loading="lazy">
           {% else %}
           <p class="hint">Nicio placă folosită.</p>
           {% endfor %}
           {% if plan.hidden_boards %}
           <p class="hint more-plans">+ încă {{ plan.hidden_boards }} plăci — vezi planul complet</p>
           {% endif %}
-          <button type="submit" name="action" value="optimize:{{ plan.key }}" class="btn btn-small btn-soft">Vezi planul complet</button>
+          <div class="plan-col-actions">
+            <button type="submit" name="action" value="optimize:{{ plan.key }}" class="btn btn-small btn-soft">Vezi planul complet</button>
+            <button type="submit" name="action" value="animate:{{ plan.key }}" class="btn btn-small">▶ Pas cu pas</button>
+          </div>
         </div>
         {% endfor %}
       </div>
 
       <div class="charts">
         {% for chart in comparison.charts %}
-        <div class="card chart"><img src="data:image/png;base64,{{ chart }}" alt="Grafic de comparație {{ loop.index }}" loading="lazy"></div>
+        <div class="card chart" data-drawn><img class="zoomable" src="data:image/png;base64,{{ chart }}" alt="Grafic de comparație {{ loop.index }}" loading="lazy"></div>
         {% endfor %}
       </div>
       <span class="stream-done" hidden></span>
+    </section>
+    {% endif %}
+
+    <!-- ========== Algoritmul pas cu pas ========== -->
+    {% if animation %}
+    {% set an = animation %}
+    <section class="results" id="rezultate">
+      <div class="results-head">
+        <div>
+          <p class="eyebrow">Pas cu pas</p>
+          <h2>{{ algorithms[an.key][0] }} <span class="muted">· {{ algorithms[an.key][1] }}</span></h2>
+        </div>
+        <div class="downloads">
+          <button type="submit" name="action" value="optimize:{{ an.key }}" class="btn btn-soft">Vezi rezultatul complet</button>
+        </div>
+      </div>
+
+      <div class="anim" id="animation">
+        <div class="card anim-stage">
+          {# Fiecare placă e un SVG desenat de matplotlib; app.js arată doar placa pasului curent #}
+          {% for b in an.boards %}
+          <div class="anim-board" data-board="{{ b.number }}" {% if not loop.first %}hidden{% endif %}>{{ b.svg|safe }}</div>
+          {% else %}
+          <p class="hint">Nicio piesă nu a putut fi amplasată.</p>
+          {% endfor %}
+        </div>
+
+        <div class="card anim-panel">
+          <div class="anim-rule">
+            <p><strong>1. Sortare:</strong> piesele se iau în ordinea {{ an.sort }}.</p>
+            <p><strong>2. La fiecare pas:</strong> {{ an.rule }}</p>
+          </div>
+
+          <div class="anim-counter"><span data-anim-counter>Pasul 0 / {{ an.steps|length }}</span>
+            <span class="muted" data-anim-board></span></div>
+          <input type="range" min="0" max="{{ an.steps|length }}" value="0" class="anim-slider" data-anim-slider aria-label="Pasul">
+          <div class="anim-controls">
+            <button type="button" class="btn btn-small" data-anim="first" title="Începutul">⏮</button>
+            <button type="button" class="btn btn-small" data-anim="prev" title="Pasul anterior (←)">◀</button>
+            <button type="button" class="btn btn-small btn-primary anim-play" data-anim="play" title="Pornește / oprește">▶ Pornește</button>
+            <button type="button" class="btn btn-small" data-anim="next" title="Pasul următor (→)">▶|</button>
+            <button type="button" class="btn btn-small" data-anim="last" title="Sfârșitul">⏭</button>
+            <select data-anim-speed aria-label="Viteza">
+              <option value="1200">lent</option>
+              <option value="600" selected>normal</option>
+              <option value="200">rapid</option>
+            </select>
+          </div>
+          <p class="anim-text" data-anim-text aria-live="polite">Piesele sunt sortate ({{ an.sort }}). Apasă ▶ sau săgeata → pentru primul pas.</p>
+
+          <h3 class="anim-order-title">Ordinea pieselor după sortare</h3>
+          <div class="anim-order">
+            {% for st in an.steps %}
+            <button type="button" class="anim-chip {% if st.unplaced %}anim-chip-unplaced{% endif %}" data-step="{{ st.number }}"
+                    title="Pasul {{ st.number }}: {{ st.id }} {{ st.size }}">{{ st.number }}. {{ st.id }} <small>{{ st.size }}</small></button>
+            {% endfor %}
+          </div>
+          <p class="hint">Rezultat: {{ an.boards_used }} plăci{% if an.unplaced %}, {{ an.unplaced }} piese neamplasate{% endif %}.
+            Piesa pasului curent are chenar roșu; piesele hașurate sunt rotite.</p>
+        </div>
+      </div>
+      {# Descrierea fiecărui pas, citită de app.js #}
+      <script type="application/json" id="animation-data">{{ an.steps|tojson }}</script>
     </section>
     {% endif %}
   </div>

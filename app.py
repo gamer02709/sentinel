@@ -14,6 +14,7 @@ Cum functioneaza:
     * "example:<cheie>" -> incarca un exemplu gata facut (examples.py) in tabele
     * "save_project"    -> descarca datele introduse (setari, stoc, piese) ca JSON
     * "load_project"    -> incarca un proiect salvat (sau un rezultat exportat in JSON)
+    * "animate"         -> arata algoritmul pas cu pas (animate:<algo> pentru alt algoritm)
 
 Pagina este generata pe server cu Jinja2 (templates/index.html).
 Graficele matplotlib sunt transformate in imagini PNG (base64) si puse in <img>.
@@ -72,6 +73,8 @@ from cutting.benchmark import (
 from cutting.bounds import lower_bound
 from cutting.cuts import cut_lengths, cutting_cost
 from cutting.offcuts import Offcut, find_offcuts, summarize_leftover
+from cutting.plotting import plot_board
+from cutting.steps import Step, solution_steps
 from examples import EXAMPLES
 
 BASE_DIR = Path(__file__).parent
@@ -94,6 +97,22 @@ ALGORITHM_INFO = {
     "maxrects": ("MaxRects", "Best Short Side Fit", "Dreptunghiuri libere maximale; de obicei cel mai eficient."),
 }
 
+# Pentru animatia „pas cu pas”: dupa ce se sorteaza piesele si ce regula are fiecare pas
+ALGORITHM_STEPS = {
+    "nfdh": ("înălțime, descrescător",
+             "Piesa merge pe raftul curent, la dreapta. Dacă nu încape, se deschide un raft nou "
+             "dedesubt; dacă nu mai e loc pe placă, se trece la o placă nouă (cea veche nu mai e folosită)."),
+    "ffdh": ("înălțime, descrescător",
+             "Piesa merge pe primul raft (de pe orice placă începută) în care încape. "
+             "Dacă nu există, se deschide un raft nou sau o placă nouă."),
+    "guillotine": ("arie, descrescător",
+                   "Se alege dreptunghiul liber în care piesa lasă cea mai mică latură rămasă "
+                   "(Best Short Side Fit); restul se taie în două dreptunghiuri, de la margine la margine."),
+    "maxrects": ("arie, descrescător",
+                 "Se alege, dintre dreptunghiurile libere maximale, cel în care piesa lasă cea mai mică "
+                 "latură rămasă (Best Short Side Fit); apoi se actualizează toate dreptunghiurile libere."),
+}
+
 # ---- Valori implicite pentru formular ----
 DEFAULT_SETTINGS = {"kerf": "4", "algorithm": "maxrects", "min_offcut": "200", "cut_price": "2"}
 DEFAULT_STOCK = [
@@ -111,6 +130,7 @@ DEFAULT_PIECES = [
 MAX_FORM_FIELDS = 30_000
 MAX_TOTAL_PIECES = 2000     # bucati in total (suma cantitatilor)
 MAX_COMPARE_PLANS = 6       # cate planuri mici se arata pe algoritm in comparatie
+MAX_ANIMATION_STEPS = 300   # animatia pas cu pas: cel mult atatea piese (bucati)
 
 STOCK_FIELDS = ["label", "width", "height", "quantity", "cost"]
 PIECE_FIELDS = ["id", "label", "width", "height", "quantity"]
@@ -596,6 +616,16 @@ def build_result(
     }
 
 
+# Graficele din comparatie, in ordinea din pagina
+COMPARISON_CHARTS = [
+    plot_comparison_utilization,
+    plot_comparison_material,
+    plot_comparison_cost,
+    plot_comparison_boards,
+    plot_comparison_time,
+]
+
+
 def build_comparison(stock: list[Board], pieces: list[Piece], opts: dict) -> dict:
     """Ruleaza toti algoritmii si pregateste tabelul + graficele de comparatie."""
     results = run_benchmark(stock, pieces, opts["kerf"], solvers=list(ALGORITHMS.values()),
@@ -639,16 +669,82 @@ def build_comparison(stock: list[Board], pieces: list[Piece], opts: dict) -> dic
     return {
         "rows": rows,
         "plans": plans,
+        # cate imagini se deseneaza in total (pentru contorul „Se deseneaza... 3 / 29”)
+        "draw_total": sum(min(p["total_boards"], MAX_COMPARE_PLANS) for p in plans) + len(COMPARISON_CHARTS),
         "lower_bound": results[0]["lower_bound"],
         # generator: fiecare grafic se deseneaza abia cand pagina ajunge la el
-        "charts": draw_pngs(plot(results) for plot in [
-            plot_comparison_utilization,
-            plot_comparison_material,
-            plot_comparison_cost,
-            plot_comparison_boards,
-            plot_comparison_time,
-        ]),
+        "charts": draw_pngs(plot(results) for plot in COMPARISON_CHARTS),
         "all_valid": all(not r["errors"] for r in rows),
+    }
+
+
+def figure_to_svg(fig: Figure) -> str:
+    """Figura ca SVG (text), pentru a fi pusa direct in pagina; apoi elibereaza memoria."""
+    buf = io.StringIO()
+    fig.savefig(buf, format="svg", bbox_inches="tight", facecolor="white")
+    plt.close(fig)
+    svg = buf.getvalue()
+    return svg[svg.index("<svg"):]     # fara antetul XML (nu e permis in mijlocul paginii)
+
+
+def step_text(step: Step, solution: Solution, labels: dict[str, str]) -> str:
+    """Ce se intampla la un pas, in cuvinte (afisat sub animatie)."""
+    pid = base_piece_id(step.piece_id)
+    p = step.placement
+    if p is None:
+        return f"{pid} · {labels.get(pid, pid)}: nu încape pe nicio placă rămasă în stoc → neamplasată."
+    sheet = solution.sheets[p.board_index]
+    text = (f"{pid} · {labels.get(pid, pid)} ({p.width:g}×{p.height:g}{', rotită' if p.rotated else ''}) "
+            f"→ placa #{p.board_index + 1}, poziția ({p.x:g}, {p.y:g}).")
+    if step.new_board:
+        if p.board_index == 0:
+            text += f" Prima placă: {sheet.display_name()}."
+        else:
+            text += f" Nu încape pe plăcile începute → se deschide placa #{p.board_index + 1} ({sheet.display_name()})."
+    return text
+
+
+def build_animation(key: str, stock: list[Board], pieces: list[Piece], opts: dict) -> dict:
+    """Datele pentru animatia „pas cu pas”: cate un SVG pe placa + descrierea fiecarui pas.
+
+    Fiecare placa se deseneaza O SINGURA DATA, cu toate piesele (matplotlib, SVG);
+    fiecare piesa primeste id-ul pasului ei („step-<n>”), iar app.js doar ascunde
+    piesele cu pasul mai mare decat pasul curent.
+    """
+    solver = ALGORITHMS[key]
+    solution = solver.solve(stock, pieces, opts["kerf"])
+    steps = solution_steps(solver, pieces, solution)
+    step_of = {s.piece_id: s.number for s in steps}
+    labels = {p.id: p.label for p in pieces}
+    utils = per_board_utilization(solution)
+
+    boards = []
+    for idx, sheet in enumerate(solution.sheets):
+        on_board = [p for p in solution.placements if p.board_index == idx]
+        gids = [f"step-{step_of[p.piece_id]}" for p in on_board]
+        with PLOT_LOCK:
+            svg = figure_to_svg(plot_board(sheet, on_board, idx, utils[idx], gids=gids))
+        boards.append({"number": idx + 1, "svg": svg})
+
+    sizes = {p.id: f"{p.width:g}×{p.height:g}" for p in pieces}
+    return {
+        "key": key,
+        "sort": ALGORITHM_STEPS[key][0],
+        "rule": ALGORITHM_STEPS[key][1],
+        "boards": boards,
+        "boards_used": solution.boards_used,
+        "unplaced": len(solution.unplaced),
+        "steps": [
+            {
+                "number": s.number,
+                "id": base_piece_id(s.piece_id),
+                "size": sizes.get(base_piece_id(s.piece_id), ""),
+                "board": s.placement.board_index + 1 if s.placement else None,
+                "unplaced": s.placement is None,
+                "text": step_text(s, solution, labels),
+            }
+            for s in steps
+        ],
     }
 
 
@@ -752,6 +848,7 @@ def render_page(request: Request, settings: dict, stock_rows: list[dict],
         "messages": [],
         "result": None,
         "comparison": None,
+        "animation": None,
         "examples": EXAMPLES,
     }
     context.update(extra)
@@ -863,10 +960,11 @@ async def submit(request: Request):
         messages.insert(0, f"{count} resturi adaugate in stoc, la inceputul listei, ca sa fie folosite primele.")
         return page(messages=messages)
 
-    # --- "Vezi planul" din tabelul de comparatie: optimize:<algoritm> ---
-    if action.startswith("optimize:"):
-        settings["algorithm"] = action.split(":", 1)[1]
-        action = "optimize"
+    # --- "Vezi planul" / "Pas cu pas" pentru un anumit algoritm: optimize:<algo>, animate:<algo> ---
+    for name in ("optimize", "animate"):
+        if action.startswith(name + ":"):
+            settings["algorithm"] = action.split(":", 1)[1]
+            action = name
 
     # --- Pentru restul actiunilor avem nevoie de date valide ---
     errors: list[str] = []
@@ -879,6 +977,15 @@ async def submit(request: Request):
 
     if action == "compare":
         return page(comparison=build_comparison(stock, pieces, opts))
+
+    if action == "animate":
+        total = sum(p.quantity for p in pieces)
+        if total > MAX_ANIMATION_STEPS:
+            return page(errors=[
+                f"Animatia pas cu pas merge pana la {MAX_ANIMATION_STEPS} de piese (acum sunt {total}). "
+                "Incearca un exemplu mai mic, de pilda „Bucatarie” sau „Dulap”."
+            ])
+        return page(animation=build_animation(settings["algorithm"], stock, pieces, opts))
 
     solution = ALGORITHMS[settings["algorithm"]].solve(stock, pieces, opts["kerf"])
     project = project_data(settings, stock_rows, piece_rows)
