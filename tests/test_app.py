@@ -161,3 +161,79 @@ def test_csv_upload_missing_columns():
         files={"csv_file": ("piese.csv", "id,width\nA,100\n", "text/csv")},
     )
     assert "lipsesc coloanele" in response.text
+
+
+# ---- Resturi reutilizabile ----
+
+def test_result_shows_reusable_offcuts():
+    html = client.post("/", data=form_data("optimize")).text
+    assert "Resturi reutilizabile" in html
+    assert "Deșeu real" in html
+    assert 'name="offcut_stock_json"' in html
+    exported = json.loads(download_link(html, "plan_taiere.json"))
+    assert exported["offcuts"], "JSON-ul trebuie să conțină resturile"
+    assert exported["metrics"]["reusable_m2"] > 0
+
+
+def test_huge_min_side_means_no_offcuts():
+    html = client.post("/", data=form_data("optimize", min_offcut="5000")).text
+    assert "tot materialul rămas e deșeu" in html
+    assert 'name="offcut_stock_json"' not in html
+
+
+def test_invalid_min_offcut_shows_error():
+    html = client.post("/", data=form_data("optimize", min_offcut="0")).text
+    assert "Latura minima a unui rest" in html
+
+
+def _hidden(html: str, name: str) -> str:
+    """Valoarea unui câmp ascuns din pagină (JSON, cu ghilimelele decodate)."""
+    match = re.search(rf'name="{name}" value="([^"]+)"', html)
+    return match.group(1).replace("&#34;", '"')
+
+
+def test_add_offcuts_puts_them_first_in_stock():
+    """Fluxul complet: optimizez, apoi apăs „Pune resturile în stoc”."""
+    html = client.post("/", data=form_data("optimize")).text
+    offcut_json = _hidden(html, "offcut_stock_json")
+    rows = json.loads(offcut_json)
+
+    html = client.post("/", data=form_data(
+        "add_offcuts", offcut_stock_json=offcut_json, stock_used_json=_hidden(html, "stock_used_json"),
+    )).text
+    assert "resturi adaugate in stoc" in html
+    labels = re.findall(r'name="stock_label" value="([^"]*)"', html)
+    assert labels[: len(rows)] == [r["label"] for r in rows]   # resturile sunt primele
+    assert labels[-1] == "PAL"                                 # placa nelimitată rămâne, ultima
+    assert labels[0].startswith("Rest PAL")
+
+
+def test_add_offcuts_removes_used_limited_boards():
+    """Restul de 700×900 (1 buc.) e tăiat → dispare din stoc; restul lui primește eticheta „Rest”."""
+    data = form_data(
+        "optimize",
+        stock_label=["Rest", "PAL"], stock_width=["700", "2800"], stock_height=["900", "2070"],
+        stock_quantity=["1", ""], stock_cost=["0", "15"],
+    )
+    html = client.post("/", data=data).text
+    data.update(
+        action="add_offcuts",
+        offcut_stock_json=_hidden(html, "offcut_stock_json"),
+        stock_used_json=_hidden(html, "stock_used_json"),
+    )
+    html = client.post("/", data=data).text
+    labels = re.findall(r'name="stock_label" value="([^"]*)"', html)
+    quantities = re.findall(r'name="stock_quantity" value="([^"]*)"', html)
+    assert "Rest Rest" not in html
+    assert labels[-1] == "PAL" and quantities[-1] == ""        # nelimitat → rămâne
+    assert "scazute din stoc" in html
+    # placa „Rest” originală (700×900) nu mai e în stoc
+    widths = re.findall(r'name="stock_width" value="([^"]*)"', html)
+    assert ("Rest", "700") not in list(zip(labels, widths))
+
+
+def test_comparison_has_reusable_and_scrap_columns():
+    html = client.post("/", data=form_data("compare")).text
+    assert "Rest reutil. (m²)" in html
+    assert "Deșeu real (m²)" in html
+    assert html.count('alt="Grafic de comparație') == 4

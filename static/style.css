@@ -108,6 +108,7 @@ input::placeholder { color: #a0a8b5; }
 
 .field { display: block; font-size: 0.88rem; color: var(--muted); margin: 16px 0; }
 .field input { margin-top: 6px; }
+.field-hint { display: block; margin-top: 6px; font-size: 0.8rem; }
 
 /* ===== Alegerea algoritmului (carduri radio) ===== */
 .algos { border: none; padding: 0; margin: 0 0 16px; display: flex; flex-direction: column; gap: 8px; }
@@ -230,11 +231,23 @@ table.data tr.dim td { color: var(--muted); }
 .metric-main strong { color: var(--primary); }
 .bar { height: 6px; border-radius: 3px; background: var(--primary-soft); margin-top: 8px; overflow: hidden; }
 .bar div { height: 100%; background: var(--primary); border-radius: 3px; }
+.bar-stack { display: flex; background: #d5dbe3; }
+.bar-stack div { border-radius: 0; }
+.bar-stack .seg-reusable { background: #4ade80; }
+.metric-reusable strong { color: #15803d; }
+.metric .sub { display: block; margin: 2px 0 0; }
 
 .boards-head { display: flex; justify-content: space-between; align-items: center; }
 .boards-head h3 { margin: 0; }
-.legend { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 0.85rem; }
+.legend { display: inline-flex; flex-wrap: wrap; gap: 14px; color: var(--muted); font-size: 0.85rem; }
+.legend > span { display: inline-flex; align-items: center; gap: 6px; }
 .swatch { width: 16px; height: 12px; border: 1px solid #334155; border-radius: 2px; background: #b7a3ff; }
+.swatch-reusable { background: #dcfce7; border: 1px dashed #16a34a; }
+.swatch-scrap { background: #eef1f5; border-color: #cbd5e1; }
+.dot-reusable {
+  display: inline-block; width: 10px; height: 10px; margin-right: 8px; border-radius: 2px;
+  background: #dcfce7; border: 1px dashed #16a34a; vertical-align: -1px;
+}
 .swatch.hatched {
   background: repeating-linear-gradient(45deg, #b7a3ff 0 3px, #334155 3px 4px);
 }
@@ -252,7 +265,7 @@ table.data tr.dim td { color: var(--muted); }
 .pill-mid  { background: var(--warn-bg); color: var(--warn); }
 .pill-low  { background: var(--error-bg); color: var(--error); }
 
-.charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 16px; }
+.charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 1fr)); gap: 16px; }
 .chart { padding: 12px; }
 
 /* Ascuns vizual, dar încă „apăsabil" de Enter */

@@ -176,6 +176,39 @@ R1 și R2 se suprapun! Asta e ok la MaxRects.
 
 ---
 
+## 5. Resturi reutilizabile (materialul rămas)
+
+### Ideea
+Tot ce nu e piesă pe o placă este „material rămas”. Dar nu tot e deșeu: o bucată de 900×600 mm se poate folosi la comanda următoare, pe când o fâșie de 40 mm se aruncă. Aplicația împarte materialul rămas în:
+- **rest reutilizabil** — dreptunghiuri cu **ambele laturi ≥ latura minimă** (setare în pagină, implicit 200 mm);
+- **deșeu real** — restul (fâșii înguste, colțuri mici, tăieturile de kerf).
+
+Calculul e separat de algoritmi (`cutting/offcuts.py`), deci se aplică la fel pe rezultatul oricărui algoritm.
+
+### Pași
+1. Pe fiecare placă se calculează spațiul liber ca listă de **dreptunghiuri libere maximale** (aceeași idee ca la MaxRects, cod comun în `cutting/geometry.py`). Fiecare piesă e mărită cu kerf pe toate laturile, pentru că între piesă și rest trece pânza.
+2. Dintre dreptunghiurile libere cu ambele laturi ≥ latura minimă, se alege **cel mai mare** (după arie).
+3. Se scoate din spațiul liber (tot cu kerf în jurul lui) și se repetă pasul 2, până nu mai există niciunul destul de mare.
+
+Astfel resturile nu se suprapun nici cu piesele, nici între ele.
+
+### Exemplu
+Placă 1000×600, o piesă 1000×500 sus, latura minimă 200 mm:
+- rămâne o fâșie de 1000×100 → latura de 100 < 200 → **deșeu real** (0,1 m²);
+- cu latura minimă 100 mm, aceeași fâșie ar fi **rest reutilizabil**.
+
+### De ce contează la comparație
+Doi algoritmi pot avea **aceeași utilizare** (aceleași piese pe același număr de plăci), dar unul lasă un rest mare dintr-o bucată, iar celălalt multe fâșii mici. Primul e mai bun: restul se refolosește, deci costul real e mai mic. De aceea comparația afișează și „Rest reutilizabil” / „Deșeu real”, iar la egalitate de cost și plăci „cel mai bun” algoritm e cel cu mai puțin deșeu real.
+
+### Refolosirea resturilor
+Butonul „Pune resturile în stoc” actualizează stocul ca după tăiere: plăcile folosite se scad (cele cu număr limitat de bucăți), iar resturile se adaugă **la începutul** listei de plăci, cu cost 0 (materialul e deja plătit), ca să fie consumate primele la comanda următoare.
+
+### Limitări
+- Alegerea „cel mai mare rest întâi” e greedy, nu garantează împărțirea optimă a spațiului rămas.
+- La planurile care nu sunt guillotine (MaxRects), scoaterea unui rest poate necesita o tăietură în plus.
+
+---
+
 ## Comparație generală
 
 | Criteriu | NFDH | FFDH | Guillotine | MaxRects |

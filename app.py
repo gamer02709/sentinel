@@ -8,6 +8,8 @@ Cum functioneaza:
     * "optimize:<algo>" -> la fel, dar cu algoritmul <algo> (butonul din comparatie)
     * "compare"         -> ruleaza toti algoritmii si afiseaza tabel + grafice
     * "upload"          -> incarca piesele dintr-un fisier CSV
+    * "add_offcuts"     -> actualizeaza stocul dupa taiere: scade placile folosite
+                           si adauga resturile reutilizabile la inceputul listei
 
 Pagina este generata pe server cu Jinja2 (templates/index.html).
 Graficele matplotlib sunt transformate in imagini PNG (base64) si puse in <img>.
@@ -23,6 +25,7 @@ from __future__ import annotations
 import base64
 import io
 import json
+import math
 from pathlib import Path
 
 import pandas as pd
@@ -44,8 +47,10 @@ from cutting.plotting import (
     plot_comparison_utilization,
     plot_comparison_boards,
     plot_comparison_time,
+    plot_comparison_material,
 )
 from cutting.benchmark import run_benchmark
+from cutting.offcuts import Offcut, find_offcuts, summarize_leftover
 
 BASE_DIR = Path(__file__).parent
 
@@ -68,7 +73,7 @@ ALGORITHM_INFO = {
 }
 
 # ---- Valori implicite pentru formular ----
-DEFAULT_SETTINGS = {"kerf": "4", "algorithm": "maxrects"}
+DEFAULT_SETTINGS = {"kerf": "4", "algorithm": "maxrects", "min_offcut": "200"}
 DEFAULT_STOCK = [
     {"label": "Rest PAL", "width": "1200", "height": "800", "quantity": "1", "cost": "0"},
     {"label": "PAL Alb 18mm", "width": "2800", "height": "2070", "quantity": "", "cost": "15"},
@@ -190,15 +195,19 @@ def build_pieces(rows: list[dict], errors: list[str]) -> list[Piece]:
     return pieces
 
 
-def read_kerf(settings: dict, errors: list[str]) -> float:
-    """Citeste kerf-ul si verifica algoritmul ales."""
+def read_options(settings: dict, errors: list[str]) -> tuple[float, float]:
+    """Citeste kerf-ul si latura minima a unui rest; verifica algoritmul ales."""
     kerf = _to_number(settings["kerf"] or "0")
     if kerf is None or kerf < 0:
         errors.append("Kerf-ul trebuie sa fie un numar >= 0.")
         kerf = 0.0
+    min_offcut = _to_number(settings["min_offcut"])
+    if min_offcut is None or min_offcut <= 0:
+        errors.append("Latura minima a unui rest reutilizabil trebuie sa fie > 0.")
+        min_offcut = 1.0
     if settings["algorithm"] not in ALGORITHMS:
         errors.append("Algoritm necunoscut.")
-    return kerf
+    return kerf, min_offcut
 
 
 def rows_from_csv(content: bytes) -> list[dict]:
@@ -265,9 +274,12 @@ def placements_table(solution: Solution, pieces: list[Piece]) -> list[dict]:
     return rows
 
 
-def export_json(solution: Solution, stock: list[Board], pieces: list[Piece], kerf: float) -> str:
-    """Rezultatul complet in format JSON."""
+def export_json(
+    solution: Solution, stock: list[Board], pieces: list[Piece], kerf: float, offcuts: list[Offcut],
+) -> str:
+    """Rezultatul complet in format JSON (inclusiv resturile reutilizabile)."""
     metrics = compute_metrics(solution)
+    leftover = summarize_leftover(solution, offcuts)
     data = {
         "algorithm": solution.algorithm_name,
         "kerf": kerf,
@@ -281,8 +293,14 @@ def export_json(solution: Solution, stock: list[Board], pieces: list[Piece], ker
             "waste_percent": metrics.waste_percent,
             "boards_used": metrics.boards_used,
             "total_cost": metrics.total_cost,
+            "reusable_m2": round(leftover.reusable_mm2 / 1_000_000, 3),
+            "scrap_m2": round(leftover.scrap_mm2 / 1_000_000, 3),
         },
         "placements": placements_table(solution, pieces),
+        "offcuts": [
+            {"board": o.board_index + 1, "x": o.x, "y": o.y, "width": o.width, "height": o.height}
+            for o in offcuts
+        ],
         "unplaced": solution.unplaced,
     }
     return json.dumps(data, indent=2, ensure_ascii=False)
@@ -298,15 +316,51 @@ def group_unplaced(solution: Solution, pieces: list[Piece]) -> list[dict]:
     return [{"id": pid, "label": labels.get(pid, pid), "count": n} for pid, n in counts.items()]
 
 
-def build_result(solution: Solution, stock: list[Board], pieces: list[Piece], kerf: float) -> dict:
-    """Tot ce afiseaza pagina pentru o optimizare (indicatori, planuri, exporturi)."""
+def offcut_stock_rows(solution: Solution, offcuts: list[Offcut]) -> list[dict]:
+    """Resturile, ca randuri pentru tabelul de placi (identice -> un rand cu mai multe bucati).
+
+    Dimensiunile se rotunjesc in jos la mm intreg; costul e 0 (materialul e deja platit).
+    """
+    groups: dict[tuple, int] = {}
+    for o in offcuts:
+        source = solution.sheets[o.board_index]
+        # Restul e din acelasi material ca placa din care provine
+        label = source.label if source.label.startswith("Rest") else f"Rest {source.label}".strip()
+        key = (label, math.floor(o.width), math.floor(o.height))
+        groups[key] = groups.get(key, 0) + 1
+    return [
+        {"label": label, "width": str(w), "height": str(h), "quantity": str(n), "cost": "0"}
+        for (label, w, h), n in groups.items()
+    ]
+
+
+def remove_used_boards(stock_rows: list[dict], used: list[int]) -> list[dict]:
+    """Scade din stoc placile folosite. Randurile nelimitate raman; cele epuizate dispar."""
+    remaining = []
+    for row, n in zip(stock_rows, used):
+        quantity = _to_number(row["quantity"] or "0") or 0
+        if quantity <= 0:                 # stoc nelimitat
+            remaining.append(row)
+        elif quantity - n > 0:
+            remaining.append({**row, "quantity": f"{quantity - n:g}"})
+    return remaining
+
+
+def build_result(
+    solution: Solution, stock: list[Board], pieces: list[Piece], kerf: float, min_offcut: float,
+) -> dict:
+    """Tot ce afiseaza pagina pentru o optimizare (indicatori, planuri, resturi, exporturi)."""
     utils = per_board_utilization(solution)
+    offcuts = find_offcuts(solution, kerf, min_offcut)
     pieces_per_board = [0] * solution.boards_used
     for p in solution.placements:
         pieces_per_board[p.board_index] += 1
+    offcut_area = [0.0] * solution.boards_used
+    for o in offcuts:
+        offcut_area[o.board_index] += o.area_mm2
 
     boards = []
-    for i, fig in enumerate(plot_solution(solution)):
+    for i, fig in enumerate(plot_solution(solution, offcuts)):
         sheet = solution.sheets[i]
         boards.append({
             "number": i + 1,
@@ -315,11 +369,23 @@ def build_result(solution: Solution, stock: list[Board], pieces: list[Piece], ke
             "image": figure_to_base64(fig),
             "utilization": utils[i],
             "pieces": pieces_per_board[i],
+            "reusable_m2": offcut_area[i] / 1_000_000,
         })
 
+    stock_rows = offcut_stock_rows(solution, offcuts)
     csv_text = pd.DataFrame(placements_table(solution, pieces)).to_csv(index=False)
     return {
         "metrics": compute_metrics(solution),
+        "leftover": summarize_leftover(solution, offcuts),
+        "offcuts": [
+            {"board": o.board_index + 1, "x": o.x, "y": o.y, "width": o.width,
+             "height": o.height, "area_m2": o.area_mm2 / 1_000_000}
+            for o in offcuts
+        ],
+        "offcut_stock_rows": stock_rows,
+        "offcut_stock_json": json.dumps(stock_rows),
+        # cate placi s-au folosit din fiecare rand al tabelului de stoc (aceeasi ordine)
+        "stock_used_json": json.dumps([used for _, used in boards_used_per_type(solution, stock)]),
         "unplaced": group_unplaced(solution, pieces),
         "stock_usage": [
             {"name": b.label or "Placă", "size": f"{b.width:g} × {b.height:g}",
@@ -328,13 +394,14 @@ def build_result(solution: Solution, stock: list[Board], pieces: list[Piece], ke
         ],
         "boards": boards,
         "csv_b64": text_to_base64(csv_text),
-        "json_b64": text_to_base64(export_json(solution, stock, pieces, kerf)),
+        "json_b64": text_to_base64(export_json(solution, stock, pieces, kerf, offcuts)),
     }
 
 
-def build_comparison(stock: list[Board], pieces: list[Piece], kerf: float) -> dict:
+def build_comparison(stock: list[Board], pieces: list[Piece], kerf: float, min_offcut: float) -> dict:
     """Ruleaza toti algoritmii si pregateste tabelul + graficele de comparatie."""
-    results = run_benchmark(stock, pieces, kerf, solvers=list(ALGORITHMS.values()))
+    results = run_benchmark(stock, pieces, kerf, solvers=list(ALGORITHMS.values()),
+                            min_offcut_side=min_offcut)
 
     rows = []
     for key, r in zip(ALGORITHMS, results):
@@ -343,7 +410,8 @@ def build_comparison(stock: list[Board], pieces: list[Piece], kerf: float) -> di
             "key": key,
             "name": r["algorithm"],
             "utilization": m.utilization_percent,
-            "waste_m2": m.waste_area_mm2 / 1_000_000,
+            "reusable_m2": r["leftover"].reusable_mm2 / 1_000_000,
+            "scrap_m2": r["leftover"].scrap_mm2 / 1_000_000,
             "boards": m.boards_used,
             "cost": m.total_cost,
             "time_ms": m.elapsed_ms,
@@ -351,14 +419,16 @@ def build_comparison(stock: list[Board], pieces: list[Piece], kerf: float) -> di
             "errors": r["validation_errors"],
         })
 
-    # Cel mai bun: cele mai putine piese neplasate, apoi cost minim, apoi utilizare maxima
-    best = min(rows, key=lambda r: (r["unplaced"], r["cost"], r["boards"], -r["utilization"]))
+    # Cel mai bun: cele mai putine piese neplasate, apoi cost minim, apoi mai putine placi,
+    # apoi cel mai mic deseu real (adica mai mult rest reutilizabil)
+    best = min(rows, key=lambda r: (r["unplaced"], r["cost"], r["boards"], round(r["scrap_m2"], 4)))
     best["best"] = True
 
     return {
         "rows": rows,
         "charts": [
             figure_to_base64(plot_comparison_utilization(results)),
+            figure_to_base64(plot_comparison_material(results)),
             figure_to_base64(plot_comparison_boards(results)),
             figure_to_base64(plot_comparison_time(results)),
         ],
@@ -419,6 +489,27 @@ async def submit(request: Request):
             return page(errors=[f"Eroare la citirea CSV: {e}"])
         return page(messages=[f"{len(piece_rows)} piese incarcate din CSV."])
 
+    # --- Stocul dupa taiere: scadem placile folosite, adaugam resturile la INCEPUT ---
+    if action == "add_offcuts":
+        try:
+            new_rows = json.loads(str(form.get("offcut_stock_json", "[]")))
+            used = json.loads(str(form.get("stock_used_json", "[]")))
+        except ValueError:
+            new_rows, used = [], []
+        if not new_rows:
+            return page(errors=["Nu exista resturi de adaugat."])
+
+        messages = []
+        if len(used) == len(stock_rows):
+            stock_rows = remove_used_boards(stock_rows, used)
+            messages.append("Placile taiate au fost scazute din stoc (cele cu numar limitat de bucati).")
+        else:
+            messages.append("Tabelul de placi a fost modificat dupa optimizare, asa ca stocul nu a fost scazut.")
+        stock_rows[:0] = new_rows
+        count = sum(int(r["quantity"]) for r in new_rows)
+        messages.insert(0, f"{count} resturi adaugate in stoc, la inceputul listei, ca sa fie folosite primele.")
+        return page(messages=messages)
+
     # --- "Vezi planul" din tabelul de comparatie: optimize:<algoritm> ---
     if action.startswith("optimize:"):
         settings["algorithm"] = action.split(":", 1)[1]
@@ -428,12 +519,12 @@ async def submit(request: Request):
     errors: list[str] = []
     stock = build_stock(stock_rows, errors)
     pieces = build_pieces(piece_rows, errors)
-    kerf = read_kerf(settings, errors)
+    kerf, min_offcut = read_options(settings, errors)
     if errors:
         return page(errors=errors)
 
     if action == "compare":
-        return page(comparison=build_comparison(stock, pieces, kerf))
+        return page(comparison=build_comparison(stock, pieces, kerf, min_offcut))
 
     solution = ALGORITHMS[settings["algorithm"]].solve(stock, pieces, kerf)
-    return page(result=build_result(solution, stock, pieces, kerf))
+    return page(result=build_result(solution, stock, pieces, kerf, min_offcut))

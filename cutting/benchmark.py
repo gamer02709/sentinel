@@ -15,6 +15,7 @@ import pandas as pd
 from .models import Board, Piece, Solution
 from .metrics import compute_metrics, Metrics
 from .validation import validate_solution
+from .offcuts import DEFAULT_MIN_SIDE, find_offcuts, summarize_leftover
 from .algorithms.nfdh import NFDHSolver
 from .algorithms.ffdh import FFDHSolver
 from .algorithms.guillotine import GuillotineSolver
@@ -64,6 +65,7 @@ def run_benchmark(
     pieces: list[Piece],
     kerf: float = 0.0,
     solvers: list | None = None,
+    min_offcut_side: float = DEFAULT_MIN_SIDE,
 ) -> list[dict]:
     """Rulează toți algoritmii pe aceleași date și returnează rezultatele.
 
@@ -72,6 +74,7 @@ def run_benchmark(
         pieces: piesele de decupat.
         kerf: lățimea tăieturii (mm).
         solvers: lista de solvere (implicit: toate).
+        min_offcut_side: latura minimă (mm) a unui rest reutilizabil.
 
     Returns:
         Listă de dict-uri cu cheile:
@@ -79,6 +82,8 @@ def run_benchmark(
           - solution: obiectul Solution
           - metrics: obiectul Metrics
           - validation_errors: lista de erori de validare
+          - offcuts: resturile reutilizabile (listă de Offcut)
+          - leftover: LeftoverSummary (rest reutilizabil / deșeu real)
     """
     if solvers is None:
         solvers = ALL_SOLVERS
@@ -88,12 +93,15 @@ def run_benchmark(
         solution = solver.solve(boards, pieces, kerf)
         metrics = compute_metrics(solution)
         errors = validate_solution(solution, boards, pieces, kerf)
+        offcuts = find_offcuts(solution, kerf, min_offcut_side)
 
         results.append({
             "algorithm": solver.name,
             "solution": solution,
             "metrics": metrics,
             "validation_errors": errors,
+            "offcuts": offcuts,
+            "leftover": summarize_leftover(solution, offcuts),
         })
 
     return results
@@ -116,6 +124,8 @@ def benchmark_to_dataframe(results: list[dict]) -> pd.DataFrame:
             "Utilizare (%)": m.utilization_percent,
             "Deșeu (%)": m.waste_percent,
             "Deșeu (m²)": round(m.waste_area_mm2 / 1_000_000, 2),
+            "Rest reutilizabil (m²)": round(r["leftover"].reusable_mm2 / 1_000_000, 2),
+            "Deșeu real (m²)": round(r["leftover"].scrap_mm2 / 1_000_000, 2),
             "Plăci folosite": m.boards_used,
             "Cost total": m.total_cost,
             "Timp (ms)": m.elapsed_ms,

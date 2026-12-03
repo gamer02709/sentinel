@@ -138,6 +138,11 @@
             <input type="number" name="kerf" value="{{ settings.kerf }}" min="0" step="any">
           </label>
 
+          <label class="field">Rest reutilizabil — latura minimă (mm)
+            <input type="number" name="min_offcut" value="{{ settings.min_offcut }}" min="1" step="any">
+            <span class="field-hint">Bucățile rămase cu ambele laturi cel puțin atât se păstrează; restul e deșeu.</span>
+          </label>
+
           <fieldset class="algos">
             <legend>Algoritm</legend>
             {% for key, info in algorithms.items() %}
@@ -164,6 +169,8 @@
     <!-- ========== Rezultatul optimizării ========== -->
     {% if result %}
     {% set m = result.metrics %}
+    {% set lo = result.leftover %}
+    {% set total = m.total_board_area_mm2 or 1 %}
     <section class="results" id="rezultate">
       <div class="results-head">
         <div>
@@ -180,10 +187,18 @@
         <div class="metric metric-main">
           <span>Utilizare</span>
           <strong>{{ "%.1f"|format(m.utilization_percent) }}%</strong>
-          <div class="bar"><div style="width: {{ m.utilization_percent }}%"></div></div>
+          {# Bara arată toată suprafața plăcilor: piese / rest reutilizabil / deșeu real #}
+          <div class="bar bar-stack" title="Piese · Rest reutilizabil · Deșeu real">
+            <div class="seg-pieces" style="width: {{ m.total_piece_area_mm2 / total * 100 }}%"></div>
+            <div class="seg-reusable" style="width: {{ lo.reusable_mm2 / total * 100 }}%"></div>
+          </div>
         </div>
-        <div class="metric"><span>Deșeu</span><strong>{{ "%.1f"|format(m.waste_percent) }}%</strong>
-          <small>{{ "%.2f"|format(m.waste_area_mm2 / 1000000) }} m²</small></div>
+        <div class="metric metric-reusable"><span>Rest reutilizabil</span>
+          <strong>{{ "%.2f"|format(lo.reusable_mm2 / 1000000) }}<small> m²</small></strong>
+          <small class="sub">{{ lo.offcut_count }} bucăți · {{ "%.1f"|format(lo.reusable_mm2 / total * 100) }}% din plăci</small></div>
+        <div class="metric"><span>Deșeu real</span>
+          <strong>{{ "%.2f"|format(lo.scrap_mm2 / 1000000) }}<small> m²</small></strong>
+          <small class="sub">{{ "%.1f"|format(lo.scrap_mm2 / total * 100) }}% din plăci</small></div>
         <div class="metric"><span>Plăci folosite</span><strong>{{ m.boards_used }}</strong></div>
         <div class="metric"><span>Cost total</span><strong>{{ "%.2f"|format(m.total_cost) }}</strong></div>
         <div class="metric"><span>Timp de calcul</span><strong>{{ "%.2f"|format(m.elapsed_ms) }}<small> ms</small></strong></div>
@@ -216,9 +231,46 @@
         </div>
       </div>
 
+      <div class="card">
+        <div class="card-head">
+          <h3>Resturi reutilizabile</h3>
+          {% if result.offcuts %}
+          <input type="hidden" name="offcut_stock_json" value="{{ result.offcut_stock_json }}">
+          <input type="hidden" name="stock_used_json" value="{{ result.stock_used_json }}">
+          <button type="submit" name="action" value="add_offcuts" class="btn btn-soft" formnovalidate>+ Pune resturile în stoc</button>
+          {% endif %}
+        </div>
+        {% if result.offcuts %}
+        <p class="hint">Bucăți cu ambele laturi de cel puțin {{ settings.min_offcut }} mm, care pot fi folosite la o comandă viitoare.
+          „Pune resturile în stoc” actualizează stocul ca după tăiere: plăcile folosite se scad
+          (cele cu număr limitat de bucăți), iar resturile se adaugă la începutul listei, ca să fie consumate primele.</p>
+        <div class="table-wrap">
+          <table class="data">
+            <thead><tr><th>Placa</th><th>Dimensiuni (mm)</th><th class="num">Poziție (x, y)</th><th class="num">Suprafață (m²)</th></tr></thead>
+            <tbody>
+              {% for o in result.offcuts %}
+              <tr>
+                <td>#{{ o.board }}</td>
+                <td><span class="dot-reusable"></span>{{ "%.0f"|format(o.width) }} × {{ "%.0f"|format(o.height) }}</td>
+                <td class="num">{{ "%.0f"|format(o.x) }}, {{ "%.0f"|format(o.y) }}</td>
+                <td class="num">{{ "%.2f"|format(o.area_m2) }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <p class="hint">Nu a rămas nicio bucată cu ambele laturi de cel puțin {{ settings.min_offcut }} mm — tot materialul rămas e deșeu.</p>
+        {% endif %}
+      </div>
+
       <div class="boards-head">
         <h3>Planuri de tăiere</h3>
-        <span class="legend"><span class="swatch hatched"></span> piesă rotită</span>
+        <span class="legend">
+          <span><span class="swatch hatched"></span> piesă rotită</span>
+          <span><span class="swatch swatch-reusable"></span> rest reutilizabil</span>
+          <span><span class="swatch swatch-scrap"></span> deșeu</span>
+        </span>
       </div>
       <div class="boards">
         {% for b in result.boards %}
@@ -226,7 +278,7 @@
           <figcaption>
             <div>
               <strong>#{{ b.number }} {{ b.name }}</strong>
-              <span class="muted">{{ b.size }} · {{ b.pieces }} piese</span>
+              <span class="muted">{{ b.size }} · {{ b.pieces }} piese{% if b.reusable_m2 %} · rest {{ "%.2f"|format(b.reusable_m2) }} m²{% endif %}</span>
             </div>
             <span class="pill {% if b.utilization >= 75 %}pill-good{% elif b.utilization >= 50 %}pill-mid{% else %}pill-low{% endif %}">
               {{ "%.1f"|format(b.utilization) }}%
@@ -255,7 +307,7 @@
           <table class="data">
             <thead>
               <tr>
-                <th>Algoritm</th><th class="num">Utilizare</th><th class="num">Deșeu (m²)</th>
+                <th>Algoritm</th><th class="num">Utilizare</th><th class="num">Rest reutil. (m²)</th><th class="num">Deșeu real (m²)</th>
                 <th class="num">Plăci</th><th class="num">Cost</th><th class="num">Timp (ms)</th>
                 <th class="num">Neplasate</th><th>Validare</th><th></th>
               </tr>
@@ -265,7 +317,8 @@
               <tr class="{% if r.best %}best{% endif %}">
                 <td><strong>{{ r.name }}</strong>{% if r.best %} <span class="badge">Cel mai bun</span>{% endif %}</td>
                 <td class="num">{{ "%.1f"|format(r.utilization) }}%</td>
-                <td class="num">{{ "%.2f"|format(r.waste_m2) }}</td>
+                <td class="num">{{ "%.2f"|format(r.reusable_m2) }}</td>
+                <td class="num">{{ "%.2f"|format(r.scrap_m2) }}</td>
                 <td class="num">{{ r.boards }}</td>
                 <td class="num">{{ "%.2f"|format(r.cost) }}</td>
                 <td class="num">{{ "%.2f"|format(r.time_ms) }}</td>
@@ -277,7 +330,8 @@
             </tbody>
           </table>
         </div>
-        <p class="hint">„Cel mai bun” = cele mai puține piese neplasate, apoi costul cel mai mic, apoi cele mai puține plăci.</p>
+        <p class="hint">„Cel mai bun” = cele mai puține piese neplasate, apoi costul cel mai mic, apoi cele mai puține plăci,
+          apoi cel mai puțin deșeu real (adică mai mult material rămas care poate fi refolosit).</p>
       </div>
 
       {% for r in comparison.rows if r.errors %}

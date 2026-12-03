@@ -33,3 +33,23 @@ def test_one_figure_per_used_board():
     sol = MaxRectsSolver().solve(stock, pieces)
     figs = plot_solution(sol)
     assert len(figs) == sol.boards_used == 2
+
+
+def test_offcuts_are_drawn_on_the_board():
+    from cutting.offcuts import find_offcuts
+    stock = [Board(width=1000, height=1000)]
+    sol = MaxRectsSolver().solve(stock, [Piece(id="A", width=400, height=1000)])
+    offcuts = find_offcuts(sol)
+    fig = plot_solution(sol, offcuts)[0]
+    # placa + piesa + restul = 3 dreptunghiuri; și eticheta „REST” e scrisă
+    assert len(fig.axes[0].patches) == 3
+    assert any("REST" in t.get_text() for t in fig.axes[0].texts)
+
+
+def test_material_chart_from_benchmark():
+    from cutting.benchmark import run_benchmark
+    from cutting.plotting import plot_comparison_material
+    stock = [Board(width=1000, height=1000)]
+    results = run_benchmark(stock, [Piece(id="A", width=400, height=600, quantity=2)])
+    fig = plot_comparison_material(results)
+    assert fig.axes[0].get_title(loc="left") == "Unde merge materialul"

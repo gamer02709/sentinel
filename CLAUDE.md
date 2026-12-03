@@ -64,6 +64,10 @@ Construiești TOT proiectul: algoritmi, indicatori, vizualizare și interfață.
 
 &#x20;     metrics.py            # utilizare %, deșeu m², nr. plăci, cost, timp
 
+&#x20;     geometry.py           # dreptunghiuri libere (comun pentru MaxRects și resturi)
+
+&#x20;     offcuts.py            # resturi reutilizabile (ambele laturi >= latura minimă) vs deșeu real
+
 &#x20;     plotting.py           # funcții matplotlib (returnează Figure)
 
 &#x20;     validation.py         # verificări de corectitudine a unei soluții
@@ -124,7 +128,7 @@ Construiești TOT proiectul: algoritmi, indicatori, vizualizare și interfață.
 
 \- Titlu per placă cu utilizarea ei (%). Etichete și titluri în română.
 
-\- Comparația: bar chart cu utilizare (%) per algoritm, plus unul cu nr. de plăci și unul cu timp de execuție.
+\- Comparația: bar chart cu utilizare (%) per algoritm, unul cu împărțirea materialului (piese / rest reutilizabil / deșeu real), unul cu nr. de plăci și unul cu timp de execuție.
 
 \- Funcțiile din `plotting.py` returnează `Figure`; nu apelează `plt.show()`.
 
@@ -132,7 +136,7 @@ Construiești TOT proiectul: algoritmi, indicatori, vizualizare și interfață.
 
 \## Interfață (FastAPI + HTML/CSS)
 
-\- Un singur formular HTML (POST /); butonul apăsat trimite câmpul `action` (optimize, optimize:<algoritm>, compare, upload).
+\- Un singur formular HTML (POST /); butonul apăsat trimite câmpul `action` (optimize, optimize:<algoritm>, compare, upload, add\_offcuts).
 
 \- Tabele editabile pentru stocul de plăci și pentru piese (rânduri adăugate/șterse din JS); încărcare piese din CSV.
 
@@ -141,6 +145,8 @@ Construiești TOT proiectul: algoritmi, indicatori, vizualizare și interfață.
 \- Buton/secțiune "Compară algoritmii": tabel + grafice de comparație.
 
 \- Rezultat: figura fiecărei plăci, indicatori pe placă și total, avertisment pentru piesele neamplasate.
+
+\- Material rămas = rest reutilizabil + deșeu real; resturile se desenează pe plan (verde, punctat) și pot fi puse în stoc (se scad plăcile folosite, resturile se adaugă la începutul listei, cost 0).
 
 \- Validare input cu mesaje clare (valori > 0, câmpuri completate), fără excepții necontrolate în UI.
 

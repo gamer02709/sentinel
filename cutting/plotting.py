@@ -18,13 +18,16 @@ from matplotlib.figure import Figure
 
 from .models import Board, Placement, Solution, base_piece_id
 from .metrics import per_board_utilization
+from .offcuts import Offcut
 
 
 # ---- Stil comun ----
 TEXT = "#1F2937"        # text principal
 MUTED = "#6B7280"       # text secundar (axe, etichete)
 EDGE = "#334155"        # contur piese
-BOARD_FILL = "#EEF1F5"  # zona rămasă liberă pe placă
+BOARD_FILL = "#EEF1F5"  # zona rămasă liberă pe placă (deșeu)
+OFFCUT_FILL = "#DCFCE7"  # rest reutilizabil
+OFFCUT_EDGE = "#16A34A"
 
 # Paletă de culori pentru piese (deschise, ca textul închis să se citească)
 _COLORS = [
@@ -62,6 +65,7 @@ def plot_board(
     placements: list[Placement],
     board_index: int,
     utilization_percent: float,
+    offcuts: list[Offcut] | None = None,
 ) -> Figure:
     """Desenează planul de tăiere al unei singure plăci.
 
@@ -70,6 +74,7 @@ def plot_board(
         placements: piesele plasate pe această placă.
         board_index: indexul plăcii (pentru titlu).
         utilization_percent: procentul de utilizare al plăcii.
+        offcuts: resturile reutilizabile de pe placă (desenate verde, punctat).
 
     Returns:
         Obiect matplotlib Figure.
@@ -89,6 +94,21 @@ def plot_board(
 
     # Câți mm înseamnă un inch pe figură (pentru a decide dacă încape textul)
     mm_per_inch = max_dim / 7
+
+    # Resturile reutilizabile: verde deschis, contur punctat
+    for o in offcuts or []:
+        ax.add_patch(patches.Rectangle(
+            (o.x, o.y), o.width, o.height,
+            linewidth=1.2, linestyle="--", edgecolor=OFFCUT_EDGE,
+            facecolor=OFFCUT_FILL, zorder=1.5,
+        ))
+        if min(o.width, o.height) / mm_per_inch >= 0.35:
+            ax.text(
+                o.x + o.width / 2, o.y + o.height / 2,
+                f"REST\n{o.width:.0f}×{o.height:.0f}",
+                ha="center", va="center", fontsize=8,
+                color=OFFCUT_EDGE, fontweight="bold", zorder=1.6,
+            )
 
     for p in placements:
         ax.add_patch(patches.Rectangle(
@@ -136,7 +156,7 @@ def plot_board(
     return fig
 
 
-def plot_solution(solution: Solution) -> list[Figure]:
+def plot_solution(solution: Solution, offcuts: list[Offcut] | None = None) -> list[Figure]:
     """Desenează planul de tăiere pentru fiecare placă din soluție.
 
     Returns:
@@ -144,13 +164,16 @@ def plot_solution(solution: Solution) -> list[Figure]:
     """
     utils = per_board_utilization(solution)
 
-    # Grupăm piesele pe plăci
+    # Grupăm piesele și resturile pe plăci
     by_board: dict[int, list[Placement]] = {}
     for p in solution.placements:
         by_board.setdefault(p.board_index, []).append(p)
+    offcuts_by_board: dict[int, list[Offcut]] = {}
+    for o in offcuts or []:
+        offcuts_by_board.setdefault(o.board_index, []).append(o)
 
     return [
-        plot_board(board, by_board.get(idx, []), idx, utils[idx])
+        plot_board(board, by_board.get(idx, []), idx, utils[idx], offcuts_by_board.get(idx, []))
         for idx, board in enumerate(solution.sheets)
     ]
 
@@ -208,3 +231,43 @@ def plot_comparison_time(results: list[dict]) -> Figure:
     """Grafic de comparație: timp de execuție per algoritm."""
     values = [r["metrics"].elapsed_ms for r in results]
     return _comparison_bar_chart(results, values, "Timp de execuție", "Timp (ms)", "{:.2f} ms")
+
+
+def plot_comparison_material(results: list[dict]) -> Figure:
+    """Grafic de comparație: cum se împarte suprafața plăcilor folosite.
+
+    Pentru fiecare algoritm, o bară de 100%: piese / rest reutilizabil / deșeu real.
+    Rezultatele trebuie să aibă cheia 'leftover' (LeftoverSummary) — vezi run_benchmark.
+    """
+    names = [r["algorithm"] for r in results]
+    pieces, reusable, scrap = [], [], []
+    for r in results:
+        total = r["metrics"].total_board_area_mm2 or 1
+        pieces.append(r["metrics"].total_piece_area_mm2 / total * 100)
+        reusable.append(r["leftover"].reusable_mm2 / total * 100)
+        scrap.append(r["leftover"].scrap_mm2 / total * 100)
+
+    fig, ax = plt.subplots(figsize=(6, 3.8))
+    layers = [
+        (pieces, "Piese", "#60A5FA", TEXT),
+        (reusable, "Rest reutilizabil", "#4ADE80", TEXT),
+        (scrap, "Deșeu real", "#CBD5E1", MUTED),
+    ]
+    bottom = [0.0] * len(names)
+    for values, label, color, text_color in layers:
+        ax.bar(names, values, bottom=bottom, color=color, width=0.6, label=label, zorder=2)
+        for i, val in enumerate(values):
+            if val >= 6:   # scriem procentul doar dacă segmentul e destul de înalt
+                ax.text(i, bottom[i] + val / 2, f"{val:.0f}%", ha="center", va="center",
+                        fontsize=9, fontweight="bold", color=text_color)
+        bottom = [b + v for b, v in zip(bottom, values)]
+
+    _style_axes(ax)
+    ax.set_ylim(0, 100)
+    ax.set_ylabel("% din suprafața plăcilor", fontsize=9)
+    ax.set_title("Unde merge materialul", loc="left", fontsize=12,
+                 fontweight="bold", color=TEXT, pad=12)
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.1), ncol=3,
+              frameon=False, fontsize=9)
+    fig.tight_layout()
+    return fig

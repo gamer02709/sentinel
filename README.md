@@ -7,7 +7,8 @@ Application for optimizing the usage of MDF, PAL (chipboard) or similar flat mat
 - **4 algorithms**: NFDH, FFDH, Guillotine (Best Short Side Fit), MaxRects (Best Short Side Fit)
 - **Mixed board stock** — several board types at once (e.g. offcuts + full sheets), each with its own size, quantity (empty = unlimited) and cost; boards are used in list order
 - **Visual cutting plans** with matplotlib (color-coded pieces, rotation indicators)
-- **Algorithm comparison** — side-by-side utilization, board count, and execution time charts
+- **Reusable offcuts** — leftover material is split into reusable offcuts (both sides ≥ a minimum size) and real scrap; offcuts are drawn on the plans and can be put back into the stock with one click
+- **Algorithm comparison** — utilization, material breakdown (pieces / offcuts / scrap), board count and execution time charts
 - **Kerf support** — accounts for blade width in all calculations
 - **CSV import/export** — load pieces from CSV, export cutting plans
 - **JSON & PNG export** — download exactly the result shown on the page (one PNG per board)
@@ -81,6 +82,8 @@ cutting/
     guillotine.py         # Guillotine (Best Short Side Fit + split rule)
     maxrects.py           # MaxRects (Best Short Side Fit)
   metrics.py              # Utilization %, waste, cost, time
+  geometry.py             # Free rectangles (shared by MaxRects and offcuts)
+  offcuts.py              # Reusable offcuts vs real scrap
   plotting.py             # Matplotlib functions (return Figure)
   validation.py           # Correctness checks for any solution
   benchmark.py            # Run all algorithms on the same data
@@ -89,6 +92,7 @@ tests/
   test_validation.py      # Tests for validation module
   test_metrics.py         # Tests for metrics module
   test_plotting.py        # Tests for stable colors and figures
+  test_offcuts.py         # Tests for reusable offcuts
   test_app.py             # Tests for the web interface (FastAPI TestClient)
 docs/
   ALGORITHMS.md           # Algorithm explanations (in Romanian)
