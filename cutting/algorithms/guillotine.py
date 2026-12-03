@@ -17,20 +17,9 @@ Dezavantaje: Spațiul e fragmentat de tăieturile drepte.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-
 from ..models import Board, Piece, Placement
+from ..geometry import FreeRect
 from .base import BaseSolver, orientations
-
-
-@dataclass
-class _FreeRect:
-    """Un dreptunghi liber pe o placă."""
-
-    x: float
-    y: float
-    width: float
-    height: float
 
 
 class GuillotineSolver(BaseSolver):
@@ -43,12 +32,12 @@ class GuillotineSolver(BaseSolver):
         """Descrescător după arie (piesele mari primele)."""
         return piece.width * piece.height
 
-    def _new_sheet_state(self, board: Board) -> list[_FreeRect]:
+    def _new_sheet_state(self, board: Board) -> list[FreeRect]:
         """Placa goală = un singur dreptunghi liber, cât toată placa."""
-        return [_FreeRect(x=0, y=0, width=board.width, height=board.height)]
+        return [FreeRect(x=0, y=0, width=board.width, height=board.height)]
 
     def _place_on_sheet(
-        self, piece: Piece, board: Board, free_rects: list[_FreeRect],
+        self, piece: Piece, board: Board, free_rects: list[FreeRect],
         sheet_index: int, kerf: float,
     ) -> Placement | None:
         """Pune piesa în cel mai potrivit dreptunghi liber, apoi îl taie în două."""
@@ -72,7 +61,7 @@ class GuillotineSolver(BaseSolver):
     def _find_best_fit(
         self,
         piece: Piece,
-        free_rects: list[_FreeRect],
+        free_rects: list[FreeRect],
         kerf: float,
     ) -> tuple[int, float, float, bool] | None:
         """Caută cel mai bun dreptunghi liber (Best Short Side Fit).
@@ -106,17 +95,17 @@ class GuillotineSolver(BaseSolver):
 
     def _guillotine_split(
         self,
-        rect: _FreeRect,
+        rect: FreeRect,
         pw: float,
         ph: float,
         kerf: float,
-    ) -> list[_FreeRect]:
+    ) -> list[FreeRect]:
         """Împarte dreptunghiul liber în două după plasarea piesei.
 
         Regula de split: împarte pe axa pe care rămâne mai mult spațiu.
         Asta minimizează fragmentarea.
         """
-        result: list[_FreeRect] = []
+        result: list[FreeRect] = []
 
         remaining_w = rect.width - pw - kerf
         remaining_h = rect.height - ph - kerf
@@ -125,7 +114,7 @@ class GuillotineSolver(BaseSolver):
             # Split vertical: dreptunghiul din dreapta ia toată înălțimea
             # Dreptunghiul de sub piesă (doar pe lățimea piesei)
             if remaining_h + kerf > 1e-9:
-                result.append(_FreeRect(
+                result.append(FreeRect(
                     x=rect.x,
                     y=rect.y + ph + kerf,
                     width=pw,
@@ -133,7 +122,7 @@ class GuillotineSolver(BaseSolver):
                 ))
             # Dreptunghiul din dreapta (toată înălțimea)
             if remaining_w + kerf > 1e-9:
-                result.append(_FreeRect(
+                result.append(FreeRect(
                     x=rect.x + pw + kerf,
                     y=rect.y,
                     width=rect.width - pw - kerf,
@@ -143,7 +132,7 @@ class GuillotineSolver(BaseSolver):
             # Split orizontal: dreptunghiul de jos ia toată lățimea
             # Dreptunghiul din dreapta (doar pe înălțimea piesei)
             if remaining_w + kerf > 1e-9:
-                result.append(_FreeRect(
+                result.append(FreeRect(
                     x=rect.x + pw + kerf,
                     y=rect.y,
                     width=rect.width - pw - kerf,
@@ -151,7 +140,7 @@ class GuillotineSolver(BaseSolver):
                 ))
             # Dreptunghiul de sub piesă (toată lățimea)
             if remaining_h + kerf > 1e-9:
-                result.append(_FreeRect(
+                result.append(FreeRect(
                     x=rect.x,
                     y=rect.y + ph + kerf,
                     width=rect.width,
