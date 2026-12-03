@@ -118,6 +118,16 @@ Object.entries(tables).forEach(([name, body]) => {
   body.addEventListener("input", updateSummary);
 });
 
+// Câmpurile marcate greșit de server: când utilizatorul le modifică, scoatem marcajul.
+document.getElementById("main-form").addEventListener("input", (event) => {
+  const field = event.target;
+  if (field.getAttribute("aria-invalid") === "true") {
+    field.removeAttribute("aria-invalid");
+    document.getElementById(field.getAttribute("aria-describedby"))?.remove();
+    field.removeAttribute("aria-describedby");
+  }
+});
+
 // Cât timp serverul calculează, arătăm pe buton că se lucrează.
 document.getElementById("main-form").addEventListener("submit", (event) => {
   const button = event.submitter;
@@ -152,7 +162,21 @@ document.querySelectorAll("[data-print]").forEach((button) => {
   button.addEventListener("click", () => window.print());
 });
 
+// „⤓ PNG" de sub fiecare plan: descarcă exact imaginea afișată (data:image/png din <img>).
+document.querySelectorAll("[data-png-from]").forEach((link) => {
+  link.addEventListener("click", () => {
+    link.href = document.getElementById(link.dataset.pngFrom).src;
+  });
+});
+
 updateEmptyHints();
+
+// Dacă serverul a găsit câmpuri greșite, ducem cursorul în primul dintre ele.
+const firstInvalid = document.querySelector('[aria-invalid="true"]');
+if (firstInvalid) {
+  firstInvalid.scrollIntoView({ block: "center" });
+  firstInvalid.focus({ preventScroll: true });
+}
 
 // După Optimizează / Compară, derulăm pagina direct la rezultate.
 const results = document.getElementById("rezultate");

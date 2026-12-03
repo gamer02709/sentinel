@@ -29,6 +29,7 @@ from __future__ import annotations
 import base64
 import io
 import json
+import itertools
 import math
 from datetime import datetime
 from pathlib import Path
@@ -48,7 +49,7 @@ from cutting.algorithms.ffdh import FFDHSolver
 from cutting.algorithms.guillotine import GuillotineSolver
 from cutting.algorithms.maxrects import MaxRectsSolver
 from cutting.plotting import (
-    plot_solution,
+    iter_board_figures,
     plot_comparison_utilization,
     plot_comparison_boards,
     plot_comparison_time,
@@ -100,6 +101,12 @@ DEFAULT_PIECES = [
     {"id": "P3", "label": "Laterala", "width": "800", "height": "500", "quantity": "2", "can_rotate": False},
 ]
 
+# ---- Limite, ca o comanda uriasa sa nu blocheze serverul ----
+# Un rand de piesa are 6 campuri; limita de mai jos permite cateva mii de randuri
+MAX_FORM_FIELDS = 30_000
+MAX_TOTAL_PIECES = 2000     # bucati in total (suma cantitatilor)
+MAX_COMPARE_PLANS = 6       # cate planuri mici se arata pe algoritm in comparatie
+
 STOCK_FIELDS = ["label", "width", "height", "quantity", "cost"]
 PIECE_FIELDS = ["id", "label", "width", "height", "quantity"]
 
@@ -145,8 +152,13 @@ def _to_number(text: str) -> float | None:
         return None
 
 
-def build_stock(rows: list[dict], errors: list[str]) -> list[Board]:
-    """Transforma randurile tabelului de placi in obiecte Board, cu validare."""
+def build_stock(rows: list[dict], errors: list[str], field_errors: dict | None = None) -> list[Board]:
+    """Transforma randurile tabelului de placi in obiecte Board, cu validare.
+
+    `field_errors` primeste mesajul fiecarui camp gresit, cu cheia
+    "stock-<rand>-<camp>", ca pagina sa marcheze exact celula aceea.
+    """
+    field_errors = {} if field_errors is None else field_errors
     if not rows:
         errors.append("Adauga cel putin un tip de placa.")
         return []
@@ -159,14 +171,18 @@ def build_stock(rows: list[dict], errors: list[str]) -> list[Board]:
         cost = _to_number(row["cost"] or "0")
         row_errors = []
 
+        def bad(field: str, message: str) -> None:
+            row_errors.append(f"Placa {i}: {message}")
+            field_errors[f"stock-{i}-{field}"] = message
+
         if width is None or width <= 0:
-            row_errors.append(f"Placa {i}: latimea trebuie > 0.")
+            bad("width", "latimea trebuie > 0.")
         if height is None or height <= 0:
-            row_errors.append(f"Placa {i}: inaltimea trebuie > 0.")
+            bad("height", "inaltimea trebuie > 0.")
         if quantity is None or quantity < 0 or quantity != int(quantity):
-            row_errors.append(f"Placa {i}: bucatile trebuie sa fie un numar intreg (gol = nelimitat).")
+            bad("quantity", "bucatile trebuie sa fie un numar intreg (gol = nelimitat).")
         if cost is None or cost < 0:
-            row_errors.append(f"Placa {i}: costul trebuie sa fie >= 0.")
+            bad("cost", "costul trebuie sa fie >= 0.")
 
         errors.extend(row_errors)
         if not row_errors:
@@ -177,8 +193,12 @@ def build_stock(rows: list[dict], errors: list[str]) -> list[Board]:
     return boards
 
 
-def build_pieces(rows: list[dict], errors: list[str]) -> list[Piece]:
-    """Transforma randurile din tabel in obiecte Piece, cu validare."""
+def build_pieces(rows: list[dict], errors: list[str], field_errors: dict | None = None) -> list[Piece]:
+    """Transforma randurile din tabel in obiecte Piece, cu validare.
+
+    `field_errors` primeste mesajul fiecarui camp gresit ("piece-<rand>-<camp>").
+    """
+    field_errors = {} if field_errors is None else field_errors
     if not rows:
         errors.append("Adauga cel putin o piesa.")
         return []
@@ -192,14 +212,18 @@ def build_pieces(rows: list[dict], errors: list[str]) -> list[Piece]:
         piece_id = row["id"] or f"P{i}"
         row_errors = []
 
+        def bad(field: str, message: str) -> None:
+            row_errors.append(f"Piesa {i}: {message}")
+            field_errors[f"piece-{i}-{field}"] = message
+
         if width is None or width <= 0:
-            row_errors.append(f"Piesa {i}: latimea trebuie > 0.")
+            bad("width", "latimea trebuie > 0.")
         if height is None or height <= 0:
-            row_errors.append(f"Piesa {i}: inaltimea trebuie > 0.")
+            bad("height", "inaltimea trebuie > 0.")
         if quantity is None or quantity < 1 or quantity != int(quantity):
-            row_errors.append(f"Piesa {i}: cantitatea trebuie sa fie un numar intreg >= 1.")
+            bad("quantity", "cantitatea trebuie sa fie un numar intreg >= 1.")
         if piece_id in seen_ids:
-            row_errors.append(f"Piesa {i}: id-ul '{piece_id}' este folosit de mai multe ori.")
+            bad("id", f"id-ul '{piece_id}' este folosit de mai multe ori.")
         seen_ids.add(piece_id)
 
         errors.extend(row_errors)
@@ -208,25 +232,39 @@ def build_pieces(rows: list[dict], errors: list[str]) -> list[Piece]:
                 id=piece_id, width=width, height=height, quantity=int(quantity),
                 can_rotate=row["can_rotate"], label=row["label"] or piece_id,
             ))
+
+    total = sum(p.quantity for p in pieces)
+    if total > MAX_TOTAL_PIECES:
+        errors.append(
+            f"Prea multe piese: {total} bucati in total (maxim {MAX_TOTAL_PIECES}). "
+            "Imparte comanda in mai multe parti."
+        )
     return pieces
 
 
-def read_options(settings: dict, errors: list[str]) -> dict:
+def read_options(settings: dict, errors: list[str], field_errors: dict | None = None) -> dict:
     """Citeste setarile numerice (kerf, latura minima a unui rest, pretul taierii).
 
     Intoarce {"kerf": ..., "min_offcut": ..., "cut_price": ...}; verifica si algoritmul ales.
+    Campurile gresite ajung si in `field_errors` (cheia = numele campului).
     """
+    field_errors = {} if field_errors is None else field_errors
+
+    def bad(field: str, message: str) -> None:
+        errors.append(message)
+        field_errors[field] = message
+
     kerf = _to_number(settings["kerf"] or "0")
     if kerf is None or kerf < 0:
-        errors.append("Kerf-ul trebuie sa fie un numar >= 0.")
+        bad("kerf", "Kerf-ul trebuie sa fie un numar >= 0.")
         kerf = 0.0
     min_offcut = _to_number(settings["min_offcut"])
     if min_offcut is None or min_offcut <= 0:
-        errors.append("Latura minima a unui rest reutilizabil trebuie sa fie > 0.")
+        bad("min_offcut", "Latura minima a unui rest reutilizabil trebuie sa fie > 0.")
         min_offcut = 1.0
     cut_price = _to_number(settings["cut_price"] or "0")
     if cut_price is None or cut_price < 0:
-        errors.append("Pretul taierii trebuie sa fie un numar >= 0.")
+        bad("cut_price", "Pretul taierii trebuie sa fie un numar >= 0.")
         cut_price = 0.0
     if settings["algorithm"] not in ALGORITHMS:
         errors.append("Algoritm necunoscut.")
@@ -491,7 +529,8 @@ def build_result(
     cut_list = cutting_lists(solution, pieces)
 
     boards = []
-    for i, fig in enumerate(plot_solution(solution, offcuts)):
+    # Fiecare figura e transformata in PNG si inchisa inainte sa se deseneze urmatoarea
+    for i, fig in enumerate(iter_board_figures(solution, offcuts)):
         sheet = solution.sheets[i]
         boards.append({
             "number": i + 1,
@@ -561,14 +600,18 @@ def build_comparison(stock: list[Board], pieces: list[Piece], opts: dict) -> dic
             "errors": r["validation_errors"],
         })
         # Planurile acestui algoritm (imagini mai mici), pentru afisarea unul langa altul
+        # Doar primele MAX_COMPARE_PLANS placi: la o comanda mare pagina ar avea sute de imagini
         utils = per_board_utilization(r["solution"])
+        first_figures = itertools.islice(iter_board_figures(r["solution"], r["offcuts"]), MAX_COMPARE_PLANS)
         plans.append({
             "key": key,
             "name": r["algorithm"],
             "best": r is best,
+            "total_boards": r["solution"].boards_used,
+            "hidden_boards": max(0, r["solution"].boards_used - MAX_COMPARE_PLANS),
             "boards": [
                 {"image": figure_to_base64(fig, dpi=80), "utilization": utils[i]}
-                for i, fig in enumerate(plot_solution(r["solution"], r["offcuts"]))
+                for i, fig in enumerate(first_figures)
             ],
         })
 
@@ -677,6 +720,7 @@ def render_page(request: Request, settings: dict, stock_rows: list[dict],
         "rows": piece_rows,
         "algorithms": ALGORITHM_INFO,
         "errors": [],
+        "field_errors": {},
         "messages": [],
         "result": None,
         "comparison": None,
@@ -715,7 +759,8 @@ def benchmark_page(request: Request, seed: str = "0"):
 @app.post("/", response_class=HTMLResponse)
 async def submit(request: Request):
     """Trateaza orice buton apasat in formular (vezi docstring-ul modulului)."""
-    form = await request.form()
+    # Starlette accepta implicit doar 1000 de campuri (~165 de randuri de piese); marim limita
+    form = await request.form(max_fields=MAX_FORM_FIELDS)
     action = str(form.get("action", "optimize"))
     settings = {key: str(form.get(key, default)).strip() for key, default in DEFAULT_SETTINGS.items()}
     stock_rows = read_table(form, "stock", STOCK_FIELDS)
@@ -793,11 +838,12 @@ async def submit(request: Request):
 
     # --- Pentru restul actiunilor avem nevoie de date valide ---
     errors: list[str] = []
-    stock = build_stock(stock_rows, errors)
-    pieces = build_pieces(piece_rows, errors)
-    opts = read_options(settings, errors)
+    field_errors: dict[str, str] = {}   # celulele gresite, marcate cu rosu in pagina
+    stock = build_stock(stock_rows, errors, field_errors)
+    pieces = build_pieces(piece_rows, errors, field_errors)
+    opts = read_options(settings, errors, field_errors)
     if errors:
-        return page(errors=errors)
+        return page(errors=errors, field_errors=field_errors)
 
     if action == "compare":
         return page(comparison=build_comparison(stock, pieces, opts))

@@ -141,7 +141,10 @@ def test_downloads_match_the_displayed_result():
     assert exported["metrics"]["boards_used"] == 1
     assert exported["algorithm"] == "MaxRects"
 
-    assert download_link(html, "placa_1.png")[:4] == b"\x89PNG"
+    # linkul PNG descarcă imaginea afișată (o ia din <img id="plan-1"> la clic)
+    assert 'download="placa_1.png" href="#" data-png-from="plan-1"' in html
+    image = re.search(r'id="plan-1" src="data:image/png;base64,([^"]+)"', html).group(1)
+    assert base64.b64decode(image)[:4] == b"\x89PNG"
 
 
 def test_csv_upload_replaces_pieces():
@@ -427,3 +430,62 @@ def test_print_and_theme_controls_present():
     assert 'id="theme-toggle"' in client.get("/benchmark?seed=0").text
     assert client.get("/static/theme.js").status_code == 200
 
+
+
+# ---------------------------------------------------------------------
+# Câmpuri greșite marcate în tabel + limite pentru comenzi mari
+# ---------------------------------------------------------------------
+
+def _invalid_names(html: str) -> list[str]:
+    """Numele câmpurilor marcate greșit (aria-invalid) din pagină, în ordine."""
+    return re.findall(r'name="([a-z_]+)"[^>]*aria-invalid="true"', html)
+
+
+def test_invalid_fields_are_marked_in_the_table():
+    data = form_data("optimize", piece_width=["600", "-5"], piece_id=["P1", "P1"],
+                     stock_cost=["-1"], kerf="-2")
+    html = client.post("/", data=data).text
+    assert _invalid_names(html) == ["stock_cost", "piece_id", "piece_width", "kerf"]
+    # mesajul e chiar lângă câmp, legat prin aria-describedby
+    assert 'aria-describedby="err-piece-2-width"' in html
+    assert 'id="err-piece-2-width">latimea trebuie &gt; 0.</span>' in html
+    assert "Corectează câmpurile marcate cu roșu (4)" in html
+    # rândul 1 de piese e corect, deci nu e marcat
+    assert "err-piece-1-width" not in html
+
+
+def test_valid_form_has_no_marked_fields():
+    html = client.post("/", data=form_data("optimize")).text
+    assert 'aria-invalid' not in html
+
+
+def test_many_piece_rows_are_accepted():
+    # peste 1000 de câmpuri în formular (limita implicită din Starlette)
+    n = 300
+    data = form_data(
+        "optimize",
+        piece_id=[f"P{i}" for i in range(n)], piece_label=["x"] * n,
+        piece_width=["100"] * n, piece_height=["80"] * n,
+        piece_quantity=["1"] * n, piece_can_rotate=["1"] * n,
+    )
+    response = client.post("/", data=data)
+    assert response.status_code == 200
+    assert "Planuri de tăiere" in response.text
+
+
+def test_too_many_pieces_shows_error_instead_of_running():
+    from app import MAX_TOTAL_PIECES
+    html = client.post("/", data=form_data("compare", piece_quantity=[str(MAX_TOTAL_PIECES), "1"])).text
+    assert "Prea multe piese" in html
+    assert "Planurile, unul lângă altul" not in html
+
+
+def test_comparison_shows_at_most_a_few_plans_per_algorithm():
+    from app import MAX_COMPARE_PLANS
+    # piese mari pe plăci mici -> multe plăci
+    data = form_data("compare", stock_width=["700"], stock_height=["900"],
+                     piece_quantity=["12", "1"])
+    html = client.post("/", data=data).text
+    images = html.count('alt="NFDH: placa')
+    assert images == MAX_COMPARE_PLANS
+    assert "+ încă" in html

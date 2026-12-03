@@ -7,6 +7,8 @@ Backend-ul se setează la "Agg" (non-interactiv) automat.
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+
 import textwrap
 import zlib
 
@@ -157,11 +159,11 @@ def plot_board(
     return fig
 
 
-def plot_solution(solution: Solution, offcuts: list[Offcut] | None = None) -> list[Figure]:
-    """Desenează planul de tăiere pentru fiecare placă din soluție.
+def iter_board_figures(solution: Solution, offcuts: list[Offcut] | None = None) -> Iterator[Figure]:
+    """Desenează plăcile soluției pe rând: o figură nouă abia când e cerută.
 
-    Returns:
-        O listă de figuri matplotlib (una per placă folosită).
+    Așa, cine primește figurile le poate salva și închide una câte una,
+    deci în memorie stă o singură figură, chiar dacă soluția are sute de plăci.
     """
     utils = per_board_utilization(solution)
 
@@ -173,10 +175,17 @@ def plot_solution(solution: Solution, offcuts: list[Offcut] | None = None) -> li
     for o in offcuts or []:
         offcuts_by_board.setdefault(o.board_index, []).append(o)
 
-    return [
-        plot_board(board, by_board.get(idx, []), idx, utils[idx], offcuts_by_board.get(idx, []))
-        for idx, board in enumerate(solution.sheets)
-    ]
+    for idx, board in enumerate(solution.sheets):
+        yield plot_board(board, by_board.get(idx, []), idx, utils[idx], offcuts_by_board.get(idx, []))
+
+
+def plot_solution(solution: Solution, offcuts: list[Offcut] | None = None) -> list[Figure]:
+    """Desenează planul de tăiere pentru fiecare placă din soluție.
+
+    Returns:
+        O listă de figuri matplotlib (una per placă folosită).
+    """
+    return list(iter_board_figures(solution, offcuts))
 
 
 def _comparison_bar_chart(

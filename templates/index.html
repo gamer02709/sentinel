@@ -3,8 +3,15 @@
 
 {% block content %}
 
-{# Un singur formular pentru tot: fiecare buton trimite o valoare diferită în câmpul "action". #}
-<form method="post" action="/" enctype="multipart/form-data" id="main-form">
+{# Câmpurile greșite (găsite de server) primesc aria-invalid="true" (chenar roșu din CSS)
+   și mesajul scris chiar sub ele. Cheia: "piece-<rând>-<câmp>", "stock-<rând>-<câmp>" sau numele setării. #}
+{% macro mark(key) %}{% if key in field_errors %} aria-invalid="true" aria-describedby="err-{{ key }}"{% endif %}{% endmacro %}
+{% macro msg(key) %}{% if key in field_errors %}<span class="field-error" id="err-{{ key }}">{{ field_errors[key] }}</span>{% endif %}{% endmacro %}
+
+{# Un singur formular pentru tot: fiecare buton trimite o valoare diferită în câmpul "action".
+   novalidate: verificarea o face serverul, care marchează TOATE câmpurile greșite odată, cu mesaj în română
+   (validarea browserului ar arăta doar primul câmp, într-un balon care dispare). #}
+<form method="post" action="/" enctype="multipart/form-data" id="main-form" novalidate>
   {# Buton invizibil: apăsarea Enter într-un câmp înseamnă "Optimizează". #}
   <button type="submit" name="action" value="optimize" class="visually-hidden" tabindex="-1">Optimizează</button>
 
@@ -12,7 +19,16 @@
 
     {% if errors or messages %}
     <div class="alerts">
+      {% if field_errors %}
+      {# Mesajele sunt deja lângă câmpuri; sus rămâne doar rezumatul, lista se poate deschide #}
+      <details class="alert alert-error error-summary">
+        <summary><strong>Corectează câmpurile marcate cu roșu ({{ field_errors|length }}).</strong>
+          Mesajul fiecăruia e scris chiar sub el.</summary>
+        <ul>{% for err in errors %}<li>{{ err }}</li>{% endfor %}</ul>
+      </details>
+      {% else %}
       {% for err in errors %}<div class="alert alert-error">{{ err }}</div>{% endfor %}
+      {% endif %}
       {% for msg in messages %}<div class="alert alert-success">{{ msg }}</div>{% endfor %}
     </div>
     {% endif %}
@@ -63,11 +79,12 @@
               <tbody id="stock-body">
                 {% for row in stock_rows %}
                 <tr>
+                {% set k = "stock-" ~ loop.index ~ "-" %}
                   <td><input type="text" name="stock_label" value="{{ row.label }}" placeholder="ex: PAL Alb"></td>
-                  <td><input type="number" name="stock_width" value="{{ row.width }}" min="1" step="any"></td>
-                  <td><input type="number" name="stock_height" value="{{ row.height }}" min="1" step="any"></td>
-                  <td><input type="number" name="stock_quantity" value="{{ row.quantity }}" min="0" step="1" placeholder="∞" class="w-small"></td>
-                  <td><input type="number" name="stock_cost" value="{{ row.cost }}" min="0" step="any" class="w-small"></td>
+                  <td><input type="number" name="stock_width" value="{{ row.width }}" min="1" step="any"{{ mark(k ~ 'width') }}>{{ msg(k ~ 'width') }}</td>
+                  <td><input type="number" name="stock_height" value="{{ row.height }}" min="1" step="any"{{ mark(k ~ 'height') }}>{{ msg(k ~ 'height') }}</td>
+                  <td><input type="number" name="stock_quantity" value="{{ row.quantity }}" min="0" step="1" placeholder="∞" class="w-small"{{ mark(k ~ 'quantity') }}>{{ msg(k ~ 'quantity') }}</td>
+                  <td><input type="number" name="stock_cost" value="{{ row.cost }}" min="0" step="any" class="w-small"{{ mark(k ~ 'cost') }}>{{ msg(k ~ 'cost') }}</td>
                   <td><button type="button" class="btn-icon remove-row" title="Șterge rândul" aria-label="Șterge rândul">✕</button></td>
                 </tr>
                 {% endfor %}
@@ -98,11 +115,12 @@
               <tbody id="piece-body">
                 {% for row in rows %}
                 <tr>
-                  <td><input type="text" name="piece_id" value="{{ row.id }}" class="w-id"></td>
+                {% set k = "piece-" ~ loop.index ~ "-" %}
+                  <td><input type="text" name="piece_id" value="{{ row.id }}" class="w-id"{{ mark(k ~ 'id') }}>{{ msg(k ~ 'id') }}</td>
                   <td><input type="text" name="piece_label" value="{{ row.label }}"></td>
-                  <td><input type="number" name="piece_width" value="{{ row.width }}" min="1" step="any"></td>
-                  <td><input type="number" name="piece_height" value="{{ row.height }}" min="1" step="any"></td>
-                  <td><input type="number" name="piece_quantity" value="{{ row.quantity }}" min="1" step="1" class="w-small"></td>
+                  <td><input type="number" name="piece_width" value="{{ row.width }}" min="1" step="any"{{ mark(k ~ 'width') }}>{{ msg(k ~ 'width') }}</td>
+                  <td><input type="number" name="piece_height" value="{{ row.height }}" min="1" step="any"{{ mark(k ~ 'height') }}>{{ msg(k ~ 'height') }}</td>
+                  <td><input type="number" name="piece_quantity" value="{{ row.quantity }}" min="1" step="1" class="w-small"{{ mark(k ~ 'quantity') }}>{{ msg(k ~ 'quantity') }}</td>
                   <td>
                     <select name="piece_can_rotate">
                       <option value="1" {% if row.can_rotate %}selected{% endif %}>Da</option>
@@ -137,16 +155,19 @@
           <h2><span class="step">3</span> Setări</h2>
 
           <label class="field">Kerf — lățimea tăieturii (mm)
-            <input type="number" name="kerf" value="{{ settings.kerf }}" min="0" step="any">
+            <input type="number" name="kerf" value="{{ settings.kerf }}" min="0" step="any"{{ mark('kerf') }}>
+            {{ msg('kerf') }}
           </label>
 
           <label class="field">Rest reutilizabil — latura minimă (mm)
-            <input type="number" name="min_offcut" value="{{ settings.min_offcut }}" min="1" step="any">
+            <input type="number" name="min_offcut" value="{{ settings.min_offcut }}" min="1" step="any"{{ mark('min_offcut') }}>
+            {{ msg('min_offcut') }}
             <span class="field-hint">Bucățile rămase cu ambele laturi cel puțin atât se păstrează; restul e deșeu.</span>
           </label>
 
           <label class="field">Preț tăiere (pe metru)
-            <input type="number" name="cut_price" value="{{ settings.cut_price }}" min="0" step="any">
+            <input type="number" name="cut_price" value="{{ settings.cut_price }}" min="0" step="any"{{ mark('cut_price') }}>
+            {{ msg('cut_price') }}
             <span class="field-hint">Costul de producție = plăcile folosite + metrii de tăiere × acest preț.</span>
           </label>
 
@@ -311,7 +332,7 @@
               {{ "%.1f"|format(b.utilization) }}%
             </span>
           </figcaption>
-          <img src="data:image/png;base64,{{ b.image }}" alt="Planul de tăiere pentru placa {{ b.number }}">
+          <img id="plan-{{ b.number }}" src="data:image/png;base64,{{ b.image }}" alt="Planul de tăiere pentru placa {{ b.number }}">
           <table class="data cut-list">
             <caption>Listă de tăiere — placa #{{ b.number }}</caption>
             <thead><tr><th>ID</th><th>Denumire</th><th class="num">Dimensiuni (mm)</th><th class="num">Buc.</th><th>Rotită</th></tr></thead>
@@ -327,7 +348,8 @@
               {% endfor %}
             </tbody>
           </table>
-          <a class="btn btn-small btn-soft" download="placa_{{ b.number }}.png" href="data:image/png;base64,{{ b.image }}">⤓ PNG</a>
+          {# Linkul ia PNG-ul din imaginea de mai sus la clic (app.js), ca imaginea să nu fie de două ori în pagină #}
+          <a class="btn btn-small btn-soft" download="placa_{{ b.number }}.png" href="#" data-png-from="plan-{{ b.number }}">⤓ PNG</a>
         </figure>
         {% endfor %}
       </div>
@@ -397,13 +419,16 @@
           <div class="plan-col-head">
             <strong>{{ plan.name }}</strong>
             {% if plan.best %}<span class="badge">Cel mai bun</span>{% endif %}
-            <span class="muted">{{ plan.boards|length }} plăci</span>
+            <span class="muted">{{ plan.total_boards }} plăci</span>
           </div>
           {% for b in plan.boards %}
           <img src="data:image/png;base64,{{ b.image }}" alt="{{ plan.name }}: placa {{ loop.index }}" loading="lazy">
           {% else %}
           <p class="hint">Nicio placă folosită.</p>
           {% endfor %}
+          {% if plan.hidden_boards %}
+          <p class="hint more-plans">+ încă {{ plan.hidden_boards }} plăci — vezi planul complet</p>
+          {% endif %}
           <button type="submit" name="action" value="optimize:{{ plan.key }}" class="btn btn-small btn-soft">Vezi planul complet</button>
         </div>
         {% endfor %}

@@ -22,6 +22,8 @@ Application for optimizing the usage of MDF, PAL (chipboard) or similar flat mat
 - **CSV import/export** — load pieces from CSV, export cutting plans
 - **JSON & PNG export** — download exactly the result shown on the page (one PNG per board)
 - **Validation** — automatic correctness checking (no overlaps, no out-of-bounds pieces)
+- **Inline input errors** — every invalid cell is outlined in red with its message right under it (server-side validation, all errors at once)
+- **Large orders** — up to 2000 pieces; plans are drawn and freed one at a time, and the comparison shows at most 6 plan thumbnails per algorithm
 
 ## Installation
 

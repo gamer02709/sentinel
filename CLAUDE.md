@@ -166,7 +166,9 @@ Construiești TOT proiectul: algoritmi, indicatori, vizualizare și interfață.
 
 \- Material rămas = rest reutilizabil + deșeu real; resturile se desenează pe plan (verde, punctat) și pot fi puse în stoc (se scad plăcile folosite, resturile se adaugă la începutul listei, cost 0).
 
-\- Validare input cu mesaje clare (valori > 0, câmpuri completate), fără excepții necontrolate în UI.
+\- Validare input cu mesaje clare (valori > 0, câmpuri completate), fără excepții necontrolate în UI. Validarea o face serverul (formular `novalidate`): fiecare câmp greșit primește `aria-invalid="true"` (chenar roșu) și mesajul sub el (`field\_errors`, cheie `piece-<rând>-<câmp>` / `stock-<rând>-<câmp>` / numele setării).
+
+\- Limite pentru comenzi mari (în `app.py`): `MAX\_TOTAL\_PIECES` bucăți în total, `MAX\_COMPARE\_PLANS` planuri mici pe algoritm în comparație, `MAX\_FORM\_FIELDS` câmpuri în formular. Figurile se desenează și se închid pe rând (`iter\_board\_figures`), nu toate odată.
 
 \- Export rezultat în CSV/JSON și PNG pentru fiecare placă, ca linkuri `data:` în pagină (conțin exact rezultatul afișat, nu se recalculează).
 
