@@ -154,7 +154,7 @@ Construiești TOT proiectul: algoritmi, indicatori, vizualizare și interfață.
 
 \- Tabele editabile pentru stocul de plăci și pentru piese (rânduri adăugate/șterse din JS); încărcare piese din CSV.
 
-\- Câmpuri pentru kerf, latura minimă a unui rest, preț tăiere/m, algoritm și buton "Optimizează".
+\- Câmpuri pentru kerf, latura minimă a unui rest, preț relativ tăiere/m (costurile sunt unități relative, nu lei), algoritm și buton "Optimizează".
 
 \- Cost producție = cost material + metri de tăiere × preț/m; „cel mai bun” algoritm se alege după el.
 

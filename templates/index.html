@@ -165,10 +165,11 @@
             <span class="field-hint">Bucățile rămase cu ambele laturi cel puțin atât se păstrează; restul e deșeu.</span>
           </label>
 
-          <label class="field">Preț tăiere (pe metru)
+          <label class="field">Preț relativ tăiere (pe metru)
             <input type="number" name="cut_price" value="{{ settings.cut_price }}" min="0" step="any"{{ mark('cut_price') }}>
             {{ msg('cut_price') }}
-            <span class="field-hint">Costul de producție = plăcile folosite + metrii de tăiere × acest preț.</span>
+            <span class="field-hint">Costurile sunt în unități relative, nu în lei: contează doar cât de scump e un metru de tăiere
+              față de un m² de placă (coloana „Cost / m²”). Costul de producție = plăcile folosite + metrii de tăiere × acest preț.</span>
           </label>
 
           <fieldset class="algos">

@@ -289,7 +289,7 @@ def read_options(settings: dict, errors: list[str], field_errors: dict | None = 
         min_offcut = 1.0
     cut_price = _to_number(settings["cut_price"] or "0")
     if cut_price is None or cut_price < 0:
-        bad("cut_price", "Pretul taierii trebuie sa fie un numar >= 0.")
+        bad("cut_price", "Pretul relativ al taierii trebuie sa fie un numar >= 0.")
         cut_price = 0.0
     if settings["algorithm"] not in ALGORITHMS:
         errors.append("Algoritm necunoscut.")

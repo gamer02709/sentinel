@@ -241,7 +241,7 @@ Placă 100×100, 5 piese de 50×100 → aria pieselor = 25.000 mm² = 2,5 plăci
 
 ### Ideea
 Costul nu înseamnă doar plăcile: fiecare metru tăiat costă (timp de mașină, uzura pânzei). Aplicația estimează **lungimea de tăiere** a fiecărei plăci (cod în `cutting/cuts.py`) și calculează:
-- **cost tăiere** = metri de tăiere × preț pe metru (setare în pagină, implicit 2);
+- **cost tăiere** = metri de tăiere × preț relativ pe metru (setare în pagină, implicit 2). Costurile nu sunt în lei, ci în unități relative: contează doar raportul dintre prețul unui metru de tăiere și prețul unui m² de placă;
 - **cost producție** = cost material (plăcile folosite) + cost tăiere.
 
 „Cel mai bun” algoritm se alege după **costul de producție**, nu doar după costul materialului.

@@ -312,7 +312,7 @@ def test_zero_cut_price_means_only_material_cost():
 
 def test_invalid_cut_price_shows_error():
     html = client.post("/", data=form_data("optimize", cut_price="-1")).text
-    assert "Pretul taierii trebuie" in html
+    assert "Pretul relativ al taierii trebuie" in html
 
 
 def test_comparison_and_benchmark_show_cutting():
