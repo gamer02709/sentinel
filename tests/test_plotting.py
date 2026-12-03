@@ -53,3 +53,11 @@ def test_material_chart_from_benchmark():
     results = run_benchmark(stock, [Piece(id="A", width=400, height=600, quantity=2)])
     fig = plot_comparison_material(results)
     assert fig.axes[0].get_title(loc="left") == "Unde merge materialul"
+
+
+def test_cost_chart_from_benchmark():
+    from cutting.benchmark import run_benchmark
+    from cutting.plotting import plot_comparison_cost
+    results = run_benchmark(Board(width=1000, height=1000), [Piece(id="A", width=400, height=600, quantity=2)])
+    fig = plot_comparison_cost(results)
+    assert "Cost de producție" in fig.axes[0].get_title(loc="left")

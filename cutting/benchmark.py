@@ -17,6 +17,7 @@ from .metrics import compute_metrics, Metrics
 from .validation import validate_solution
 from .offcuts import DEFAULT_MIN_SIDE, find_offcuts, summarize_leftover
 from .bounds import lower_bound
+from .cuts import DEFAULT_CUT_PRICE_PER_M, cut_lengths, cutting_cost
 from .algorithms.nfdh import NFDHSolver
 from .algorithms.ffdh import FFDHSolver
 from .algorithms.guillotine import GuillotineSolver
@@ -67,6 +68,7 @@ def run_benchmark(
     kerf: float = 0.0,
     solvers: list | None = None,
     min_offcut_side: float = DEFAULT_MIN_SIDE,
+    cut_price_per_m: float = DEFAULT_CUT_PRICE_PER_M,
 ) -> list[dict]:
     """Rulează toți algoritmii pe aceleași date și returnează rezultatele.
 
@@ -76,6 +78,7 @@ def run_benchmark(
         kerf: lățimea tăieturii (mm).
         solvers: lista de solvere (implicit: toate).
         min_offcut_side: latura minimă (mm) a unui rest reutilizabil.
+        cut_price_per_m: prețul tăierii pe metru.
 
     Returns:
         Listă de dict-uri cu cheile:
@@ -86,6 +89,9 @@ def run_benchmark(
           - offcuts: resturile reutilizabile (listă de Offcut)
           - leftover: LeftoverSummary (rest reutilizabil / deșeu real)
           - lower_bound: LowerBound (minimul teoretic, același pentru toți algoritmii)
+          - cut_length_mm: lungimea totală de tăiere (mm)
+          - cutting_cost: costul tăierii
+          - production_cost: costul materialului + costul tăierii
     """
     if solvers is None:
         solvers = ALL_SOLVERS
@@ -97,6 +103,8 @@ def run_benchmark(
         metrics = compute_metrics(solution)
         errors = validate_solution(solution, boards, pieces, kerf)
         offcuts = find_offcuts(solution, kerf, min_offcut_side)
+        cut_mm = sum(cut_lengths(solution, kerf))
+        cut_cost = cutting_cost(cut_mm, cut_price_per_m)
 
         results.append({
             "algorithm": solver.name,
@@ -106,6 +114,9 @@ def run_benchmark(
             "offcuts": offcuts,
             "leftover": summarize_leftover(solution, offcuts),
             "lower_bound": bound,
+            "cut_length_mm": cut_mm,
+            "cutting_cost": cut_cost,
+            "production_cost": round(metrics.total_cost + cut_cost, 2),
         })
 
     return results
@@ -123,12 +134,13 @@ def rank_key(result: dict) -> tuple:
     """Criteriul pentru „cel mai bun" algoritm (mai mic = mai bun).
 
     1. cele mai puține piese neplasate;
-    2. costul cel mai mic;
+    2. costul de producție cel mai mic (material + tăiere);
     3. cele mai puține plăci;
     4. cel mai puțin deșeu real (adică mai mult material refolosibil).
     """
     m = result["metrics"]
-    return (m.unplaced_count, m.total_cost, m.boards_used, round(result["leftover"].scrap_mm2))
+    return (m.unplaced_count, result["production_cost"], m.boards_used,
+            round(result["leftover"].scrap_mm2))
 
 
 def best_result(results: list[dict]) -> dict:
@@ -157,7 +169,10 @@ def benchmark_to_dataframe(results: list[dict]) -> pd.DataFrame:
             "Deșeu real (m²)": round(r["leftover"].scrap_mm2 / 1_000_000, 2),
             "Plăci folosite": m.boards_used,
             "Minim teoretic": r["lower_bound"].min_boards,
-            "Cost total": m.total_cost,
+            "Cost material": m.total_cost,
+            "Tăiere (m)": round(r["cut_length_mm"] / 1000, 2),
+            "Cost tăiere": r["cutting_cost"],
+            "Cost producție": r["production_cost"],
             "Timp (ms)": m.elapsed_ms,
             "Piese neplasate": m.unplaced_count,
             "Erori validare": len(r["validation_errors"]),

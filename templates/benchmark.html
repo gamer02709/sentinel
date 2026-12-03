@@ -36,6 +36,8 @@
               <th class="num">Plăci (total)</th>
               <th class="num">Utilizare medie</th>
               <th class="num">Deșeu real (m²)</th>
+              <th class="num">Tăiere (m)</th>
+              <th class="num">Cost producție</th>
               <th class="num">Timp total (ms)</th>
               <th>Validare</th>
             </tr>
@@ -50,6 +52,8 @@
               <td class="num">{{ a.boards }} <span class="muted">(min {{ bench.min_boards_total }})</span></td>
               <td class="num">{{ "%.1f"|format(a.avg_utilization) }}%</td>
               <td class="num">{{ "%.2f"|format(a.scrap_m2) }}</td>
+              <td class="num">{{ "%.1f"|format(a.cut_m) }}</td>
+              <td class="num">{{ "%.2f"|format(a.production_cost) }}</td>
               <td class="num">{{ "%.2f"|format(a.time_ms) }}</td>
               <td>{% if a.errors %}<span class="status status-bad">✕ {{ a.errors }} erori</span>{% else %}<span class="status status-ok">✓ corect</span>{% endif %}</td>
             </tr>
@@ -57,7 +61,7 @@
           </tbody>
         </table>
       </div>
-      <p class="hint">„Cel mai bun” pe un set = cele mai puține piese neplasate, apoi costul cel mai mic, apoi cele mai puține plăci,
+      <p class="hint">„Cel mai bun” pe un set = cele mai puține piese neplasate, apoi costul de producție cel mai mic (material + tăiere, preț tăiere 2 / m), apoi cele mai puține plăci,
         apoi cel mai puțin deșeu real. „Nr. optim de plăci” = a folosit exact minimul teoretic, deci nu se putea mai bine.</p>
     </div>
 
@@ -75,7 +79,7 @@
             <thead>
               <tr>
                 <th>Algoritm</th><th class="num">Utilizare</th><th class="num">Plăci</th><th class="num">Peste minim</th>
-                <th class="num">Rest (m²)</th><th class="num">Deșeu real (m²)</th><th class="num">Cost</th><th class="num">Timp (ms)</th><th></th>
+                <th class="num">Rest (m²)</th><th class="num">Deșeu real (m²)</th><th class="num">Tăiere (m)</th><th class="num">Cost prod.</th><th class="num">Timp (ms)</th><th></th>
               </tr>
             </thead>
             <tbody>
@@ -87,7 +91,8 @@
                 <td class="num">{% if r.over_min is none %}—{% elif r.over_min == 0 %}<span class="status-ok">optim</span>{% else %}+{{ r.over_min }}{% endif %}</td>
                 <td class="num">{{ "%.2f"|format(r.reusable_m2) }}</td>
                 <td class="num">{{ "%.2f"|format(r.scrap_m2) }}</td>
-                <td class="num">{{ "%.2f"|format(r.cost) }}</td>
+                <td class="num">{{ "%.1f"|format(r.cut_m) }}</td>
+                <td class="num">{{ "%.2f"|format(r.production_cost) }}</td>
                 <td class="num">{{ "%.2f"|format(r.time_ms) }}</td>
                 <td>{% if r.errors %}<span class="status status-bad" title="{{ r.errors|join('; ') }}">✕</span>{% elif r.unplaced %}<span class="status status-bad">{{ r.unplaced }} neplasate</span>{% else %}<span class="status status-ok">✓</span>{% endif %}</td>
               </tr>

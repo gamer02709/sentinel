@@ -74,6 +74,8 @@ Construiești TOT proiectul: algoritmi, indicatori, vizualizare și interfață.
 
 &#x20;     bounds.py             # limita inferioară teoretică: nr. minim de plăci, cost minim
 
+&#x20;     cuts.py               # lungimea de tăiere (tăieturi comune numărate o dată) și costul tăierii
+
 &#x20;     plotting.py           # funcții matplotlib (returnează Figure)
 
 &#x20;     validation.py         # verificări de corectitudine a unei soluții
@@ -134,7 +136,7 @@ Construiești TOT proiectul: algoritmi, indicatori, vizualizare și interfață.
 
 \- Titlu per placă cu utilizarea ei (%). Etichete și titluri în română.
 
-\- Comparația: bar chart cu utilizare (%) per algoritm, unul cu împărțirea materialului (piese / rest reutilizabil / deșeu real), unul cu nr. de plăci și unul cu timp de execuție.
+\- Comparația: bar chart cu utilizare (%) per algoritm, unul cu împărțirea materialului (piese / rest reutilizabil / deșeu real), unul cu costul de producție (material + tăiere), unul cu nr. de plăci și unul cu timp de execuție.
 
 \- Funcțiile din `plotting.py` returnează `Figure`; nu apelează `plt.show()`.
 
@@ -146,7 +148,9 @@ Construiești TOT proiectul: algoritmi, indicatori, vizualizare și interfață.
 
 \- Tabele editabile pentru stocul de plăci și pentru piese (rânduri adăugate/șterse din JS); încărcare piese din CSV.
 
-\- Câmpuri pentru kerf, algoritm (selectbox) și buton "Optimizează".
+\- Câmpuri pentru kerf, latura minimă a unui rest, preț tăiere/m, algoritm și buton "Optimizează".
+
+\- Cost producție = cost material + metri de tăiere × preț/m; „cel mai bun” algoritm se alege după el.
 
 \- Buton/secțiune "Compară algoritmii": tabel + grafice de comparație.
 

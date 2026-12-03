@@ -227,11 +227,34 @@ Placă 100×100, 5 piese de 50×100 → aria pieselor = 25.000 mm² = 2,5 plăci
 
 ---
 
+## 6b. Costul tăierii și costul de producție
+
+### Ideea
+Costul nu înseamnă doar plăcile: fiecare metru tăiat costă (timp de mașină, uzura pânzei). Aplicația estimează **lungimea de tăiere** a fiecărei plăci (cod în `cutting/cuts.py`) și calculează:
+- **cost tăiere** = metri de tăiere × preț pe metru (setare în pagină, implicit 2);
+- **cost producție** = cost material (plăcile folosite) + cost tăiere.
+
+„Cel mai bun” algoritm se alege după **costul de producție**, nu doar după costul materialului.
+
+### Cum se estimează lungimea de tăiere
+1. Fiecare latură a unei piese trebuie tăiată, **cu excepția** laturilor care stau pe marginea plăcii (acolo placa e deja tăiată).
+2. Dacă două piese stau lipite (la distanța unui kerf sau mai puțin), **o singură tăietură le desparte pe amândouă**, deci porțiunea lor comună se numără o singură dată.
+
+### Exemplu
+Placă 1000×1000, 4 piese de 500×500 care o umplu: laturile interioare au în total 4 × 1000 mm, dar fiecare tăietură e comună pentru două piese → **2 m** (o tăietură verticală + una orizontală).
+
+### Limitări
+- E o estimare: la un fierăstrău de panouri tăietura merge de la o margine la alta, uneori și prin zona de deșeu, deci lungimea reală poate fi puțin mai mare. Estimarea se face la fel pentru toți algoritmii, deci comparația rămâne corectă.
+- Nu se numără tăieturile pentru separarea resturilor reutilizabile.
+- Minimul teoretic de cost (secțiunea 6) se referă doar la material.
+
+---
+
 ## 7. Benchmark (pagina „Benchmark”)
 
 Rulează toți algoritmii pe **6 seturi de date** generate aleator, dar cu **seed fix**, deci reproductibile: puține piese mari, multe piese mici, mix realist, stoc mixt, o comandă mare și multe piese mari. Fiecare soluție trece prin validare.
 
-Pentru fiecare set se afișează: utilizarea, plăcile față de minimul teoretic, restul reutilizabil, deșeul real, costul și timpul, plus graficul „Unde merge materialul”. Rezumatul arată, pentru fiecare algoritm, câte seturi a câștigat, în câte a atins numărul optim de plăci și utilizarea medie. Câmpul „Variantă date” schimbă seed-urile, ca să verifici că concluziile se păstrează și pe alte date.
+Pentru fiecare set se afișează: utilizarea, plăcile față de minimul teoretic, restul reutilizabil, deșeul real, metrii de tăiere, costul de producție și timpul, plus graficul „Unde merge materialul”. Rezumatul arată, pentru fiecare algoritm, câte seturi a câștigat, în câte a atins numărul optim de plăci și utilizarea medie. Câmpul „Variantă date” schimbă seed-urile, ca să verifici că concluziile se păstrează și pe alte date.
 
 Concluzii pe seturile standard (seed 0):
 - Pe seturile mici toți algoritmii folosesc același număr de plăci; diferența apare doar la restul reutilizabil și la deșeul real.

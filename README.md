@@ -9,6 +9,7 @@ Application for optimizing the usage of MDF, PAL (chipboard) or similar flat mat
 - **Visual cutting plans** with matplotlib (color-coded pieces, rotation indicators)
 - **Reusable offcuts** — leftover material is split into reusable offcuts (both sides ≥ a minimum size) and real scrap; offcuts are drawn on the plans and can be put back into the stock with one click
 - **Algorithm comparison** — utilization, material breakdown (pieces / offcuts / scrap), board count and execution time charts
+- **Cutting cost** — estimated cut length per board (shared cuts between adjacent pieces counted once) × price per metre; production cost = material + cutting, used to pick the best algorithm
 - **Theoretical lower bound** — minimum possible number of boards and cost; shows when a result is provably optimal (board count)
 - **Benchmark page** (`/benchmark`) — all algorithms on 6 reproducible datasets (fixed seeds), with per-set tables, charts and a summary
 - **Kerf support** — accounts for blade width in all calculations
@@ -88,6 +89,7 @@ cutting/
   metrics.py              # Utilization %, waste, cost, time
   geometry.py             # Free rectangles (shared by MaxRects and offcuts)
   bounds.py               # Theoretical lower bound (min boards, min cost)
+  cuts.py                 # Cut length and cutting cost
   offcuts.py              # Reusable offcuts vs real scrap
   plotting.py             # Matplotlib functions (return Figure)
   validation.py           # Correctness checks for any solution
@@ -99,6 +101,7 @@ tests/
   test_plotting.py        # Tests for stable colors and figures
   test_offcuts.py         # Tests for reusable offcuts
   test_bounds.py          # Tests for the theoretical lower bound
+  test_cuts.py            # Tests for cut length / cutting cost
   test_app.py             # Tests for the web interface (FastAPI TestClient)
 docs/
   ALGORITHMS.md           # Algorithm explanations (in Romanian)

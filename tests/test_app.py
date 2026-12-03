@@ -236,7 +236,7 @@ def test_comparison_has_reusable_and_scrap_columns():
     html = client.post("/", data=form_data("compare")).text
     assert "Rest reutil. (m²)" in html
     assert "Deșeu real (m²)" in html
-    assert html.count('alt="Grafic de comparație') == 4
+    assert html.count('alt="Grafic de comparație') == 5
 
 
 # ---- Minimul teoretic ----
@@ -283,3 +283,34 @@ def test_benchmark_invalid_seed_shows_error():
 def test_navigation_between_pages():
     assert 'href="/benchmark"' in client.get("/").text
     assert 'class="active">Benchmark' in client.get("/benchmark").text
+
+
+# ---- Costul tăierii ----
+
+def test_result_shows_production_cost_with_cutting():
+    html = client.post("/", data=form_data("optimize", cut_price="3")).text
+    assert "Cost producție" in html
+    assert "m tăiere" in html
+    exported = json.loads(download_link(html, "plan_taiere.json"))
+    m = exported["metrics"]
+    assert m["cut_length_m"] > 0
+    assert abs(m["cutting_cost"] - m["cut_length_m"] * 3) < 0.05   # metri × preț (lungimea e rotunjită)
+    assert m["production_cost"] == round(m["material_cost"] + m["cutting_cost"], 2)
+
+
+def test_zero_cut_price_means_only_material_cost():
+    html = client.post("/", data=form_data("optimize", cut_price="0")).text
+    m = json.loads(download_link(html, "plan_taiere.json"))["metrics"]
+    assert m["cutting_cost"] == 0
+    assert m["production_cost"] == m["material_cost"]
+
+
+def test_invalid_cut_price_shows_error():
+    html = client.post("/", data=form_data("optimize", cut_price="-1")).text
+    assert "Pretul taierii trebuie" in html
+
+
+def test_comparison_and_benchmark_show_cutting():
+    html = client.post("/", data=form_data("compare")).text
+    assert "Tăiere (m)" in html and "Cost producție" in html
+    assert "Tăiere (m)" in client.get("/benchmark").text

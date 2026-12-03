@@ -305,3 +305,33 @@ def plot_benchmark_summary(set_names: list[str], results_per_set: list[list[dict
               frameon=False, fontsize=9)
     fig.tight_layout()
     return fig
+
+
+def plot_comparison_cost(results: list[dict]) -> Figure:
+    """Grafic de comparație: costul de producție = material + tăiere, per algoritm.
+
+    Rezultatele trebuie să aibă cheile 'cutting_cost' și 'production_cost' (vezi run_benchmark).
+    """
+    names = [r["algorithm"] for r in results]
+    material = [r["metrics"].total_cost for r in results]
+    cutting = [r["cutting_cost"] for r in results]
+    totals = [r["production_cost"] for r in results]
+
+    fig, ax = plt.subplots(figsize=(6, 3.8))
+    ax.bar(names, material, color="#93C5FD", width=0.6, label="Material", zorder=2)
+    ax.bar(names, cutting, bottom=material, color="#F59E0B", width=0.6, label="Tăiere", zorder=2)
+
+    top = max(totals) if totals and max(totals) > 0 else 1
+    for i, total in enumerate(totals):
+        ax.text(i, total + top * 0.02, f"{total:.2f}", ha="center", va="bottom",
+                fontsize=10, fontweight="bold", color=TEXT)
+
+    _style_axes(ax)
+    ax.set_ylim(0, top * 1.18)
+    ax.grid(axis="y", color="#E5E7EB", zorder=0)
+    ax.set_ylabel("Cost", fontsize=9)
+    ax.set_title("Cost de producție (material + tăiere)", loc="left", fontsize=12,
+                 fontweight="bold", color=TEXT, pad=12)
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.1), ncol=2, frameon=False, fontsize=9)
+    fig.tight_layout()
+    return fig
