@@ -11,7 +11,7 @@ Application for optimizing the usage of MDF, PAL (chipboard) or similar flat mat
 - **Algorithm comparison** — utilization, material breakdown (pieces / offcuts / scrap), board count and execution time charts, plus the cutting plans of all algorithms side by side
 - **Cutting list per board** — under each plan: which pieces go on that board (ID, name, size, count, rotated)
 - **Printable cutting sheet** — "Print" button; one board per A4 page with its plan and cutting list (print stylesheet, no PDF library)
-- **Piece labels** — "🏷 Labels" prints one sticker per cut piece (ID, name, size, copy number, board) on A4 sheets of 3 × 8 labels (70 × 37 mm), in the order pieces come off the table
+- **Piece labels** — "Labels" prints one sticker per cut piece (ID, name, size, copy number, board) on A4 sheets of 3 × 8 labels (70 × 37 mm), in the order pieces come off the table
 - **Table tools** — reorder stock boards (↑↓), sort pieces by clicking a column header, search pieces by ID or name, undo a deleted row; on phones every row becomes a card
 - **Ready-made examples** — kitchen, wardrobe and a large mixed order, loaded with one click
 - **Paste from Excel** — copy cells in Excel and press Ctrl+V in a table cell; missing rows are added, a header row is skipped
@@ -26,7 +26,7 @@ Application for optimizing the usage of MDF, PAL (chipboard) or similar flat mat
 - **Validation** — automatic correctness checking (no overlaps, no out-of-bounds pieces)
 - **Inline input errors** — every invalid cell is outlined in red with its message right under it (server-side validation, all errors at once)
 - **Large orders** — up to 2000 pieces; plans are drawn and freed one at a time, and the comparison shows at most 6 plan thumbnails per algorithm
-- **Step-by-step animation** — "▶ Step by step" replays how an algorithm places each piece (sort order, chosen position, new boards, unplaced pieces); each board is one matplotlib SVG and the page only shows/hides pieces (← → keys work)
+- **Step-by-step animation** — "Step by step" replays how an algorithm places each piece (sort order, chosen position, new boards, unplaced pieces); each board is one matplotlib SVG and the page only shows/hides pieces (← → keys work)
 - **Click to enlarge** — any plan or chart opens full screen (handy on a projector)
 - **Streamed results** — the page is sent as a stream: metrics and tables appear right after the calculation (under a second), and the cutting plans appear one by one while they are being drawn
 
@@ -104,6 +104,7 @@ app.py                    # FastAPI web UI (routes + form handling, no algorithm
 render.yaml               # Render deployment config (free web service)
 examples.py               # Ready-made example orders for the "Load example" buttons
 templates/base.html       # Shared layout (header, navigation)
+templates/_icons.html     # Inline SVG icon set (no icon library)
 templates/index.html      # Optimization page (Jinja2 template)
 templates/benchmark.html  # Benchmark page
 static/style.css          # Styling

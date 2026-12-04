@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "_icons.html" as ui %}
 {% set active_page = "optimize" %}
 
 {% block content %}
@@ -41,17 +42,17 @@
           <div class="toolbar-group">
             <span class="toolbar-label">Încarcă exemplu</span>
             {% for key, ex in examples.items() %}
-            <button type="submit" name="action" value="example:{{ key }}" class="btn btn-small btn-soft"
+            <button type="submit" name="action" value="example:{{ key }}" class="btn btn-small"
                     formnovalidate title="{{ ex.description }}">{{ ex.name }}</button>
             {% endfor %}
           </div>
           <div class="toolbar-group">
             <span class="toolbar-label">Proiect</span>
             <button type="submit" name="action" value="save_project" class="btn btn-small" formnovalidate
-                    title="Descarcă plăcile, piesele și setările într-un fișier JSON">⤓ Salvează</button>
+                    title="Descarcă plăcile, piesele și setările într-un fișier JSON">{{ ui.icon("save") }} Salvează</button>
             {# Alegerea fișierului trimite formularul imediat (app.js) #}
             <label class="btn btn-small" title="Deschide un proiect salvat sau un rezultat exportat în JSON">
-              ⤒ Deschide…
+              {{ ui.icon("folder") }} Deschide…
               <input type="file" name="project_file" accept=".json,application/json" class="visually-hidden" data-auto-submit="load_project">
             </label>
             <button type="submit" name="action" value="load_project" class="visually-hidden" formnovalidate tabindex="-1" id="load-project-btn">Deschide</button>
@@ -61,12 +62,10 @@
         <!-- ========== 1. Plăcile din stoc ========== -->
         <section class="card">
           <div class="card-head">
-            <h2><span class="step">1</span> Plăci din stoc</h2>
-            <button type="button" class="btn btn-soft" data-add-row="stock">+ Adaugă placă</button>
+            <h2>Plăci din stoc</h2>
+            <button type="button" class="btn btn-small" data-add-row="stock">{{ ui.icon("plus") }} Adaugă placă</button>
           </div>
-          <p class="hint">Plăcile se folosesc <strong>în ordinea din listă</strong>: pune resturile primele ca să fie consumate întâi.
-            Câmpul „Bucăți” gol înseamnă stoc nelimitat.
-            Poți lipi rânduri copiate din Excel (Ctrl+V într-o celulă).</p>
+          <p class="hint">Plăcile se folosesc în ordinea din listă — pune resturile primele. „Bucăți” gol = stoc nelimitat.</p>
 
           <div class="table-wrap">
             <table class="grid-table">
@@ -85,7 +84,7 @@
                   <td data-label="Înălțime (mm)"><input type="number" name="stock_height" value="{{ row.height }}" min="1" step="any"{{ mark(k ~ 'height') }}>{{ msg(k ~ 'height') }}</td>
                   <td data-label="Bucăți"><input type="number" name="stock_quantity" value="{{ row.quantity }}" min="0" step="1" placeholder="∞" class="w-small"{{ mark(k ~ 'quantity') }}>{{ msg(k ~ 'quantity') }}</td>
                   <td data-label="Cost / m²"><input type="number" name="stock_cost" value="{{ row.cost }}" min="0" step="any" class="w-small"{{ mark(k ~ 'cost') }}>{{ msg(k ~ 'cost') }}</td>
-                  <td class="row-actions-cell"><button type="button" class="btn-icon move-row" data-move="up" title="Mută mai sus (se folosește mai devreme)" aria-label="Mută mai sus">↑</button><button type="button" class="btn-icon move-row" data-move="down" title="Mută mai jos" aria-label="Mută mai jos">↓</button><button type="button" class="btn-icon remove-row" title="Șterge rândul" aria-label="Șterge rândul">✕</button></td>
+                  <td class="row-actions-cell"><button type="button" class="btn-icon move-row" data-move="up" title="Mută mai sus (se folosește mai devreme)" aria-label="Mută mai sus">{{ ui.icon("up") }}</button><button type="button" class="btn-icon move-row" data-move="down" title="Mută mai jos" aria-label="Mută mai jos">{{ ui.icon("down") }}</button><button type="button" class="btn-icon remove-row" title="Șterge rândul" aria-label="Șterge rândul">{{ ui.icon("x") }}</button></td>
                 </tr>
                 {% endfor %}
               </tbody>
@@ -97,10 +96,10 @@
         <!-- ========== 2. Piesele ========== -->
         <section class="card">
           <div class="card-head">
-            <h2><span class="step">2</span> Piese de decupat</h2>
+            <h2>Piese de decupat</h2>
             <div class="row-actions">
-              <button type="button" class="btn btn-soft" data-add-row="piece">+ Adaugă piesă</button>
-              <button type="button" class="btn btn-ghost" data-clear="piece">Șterge tot</button>
+              <button type="button" class="btn btn-small" data-add-row="piece">{{ ui.icon("plus") }} Adaugă piesă</button>
+              <button type="button" class="btn btn-small btn-ghost" data-clear="piece">Șterge tot</button>
             </div>
           </div>
 
@@ -136,20 +135,19 @@
                       <option value="0" {% if not row.can_rotate %}selected{% endif %}>Nu</option>
                     </select>
                   </td>
-                  <td class="row-actions-cell"><button type="button" class="btn-icon remove-row" title="Șterge rândul" aria-label="Șterge rândul">✕</button></td>
+                  <td class="row-actions-cell"><button type="button" class="btn-icon remove-row" title="Șterge rândul" aria-label="Șterge rândul">{{ ui.icon("x") }}</button></td>
                 </tr>
                 {% endfor %}
               </tbody>
             </table>
           </div>
           <p class="empty" data-empty-for="piece" {% if rows %}hidden{% endif %}>Nicio piesă adăugată momentan.</p>
-          <p class="hint paste-hint">📋 <strong>Lipire din Excel:</strong> copiază celulele din Excel (de ex. coloanele ID, Denumire, Lățime, Înălțime, Bucăți)
-            și apasă Ctrl+V în celula de unde vrei să înceapă. Rândurile lipsă se adaugă singure; un rând de antet e sărit.</p>
+          <p class="hint paste-hint">{{ ui.icon("paste") }}<span>Poți lipi celule din Excel (ID, Denumire, Lățime, Înălțime, Bucăți) cu Ctrl+V într-o celulă din tabel. Rândurile lipsă se adaugă singure.</span></p>
 
           <details class="csv-box">
             <summary>Încarcă piese din CSV</summary>
             <p class="hint">Coloane: <code>id</code>, <code>width</code>, <code>height</code>, <code>quantity</code>,
-              opțional <code>can_rotate</code> și <code>label</code>. Piesele din tabel vor fi înlocuite.</p>
+              opțional <code>can_rotate</code> și <code>label</code>. Înlocuiește piesele din tabel.</p>
             <div class="csv-row">
               <input type="file" name="csv_file" accept=".csv">
               <button type="submit" name="action" value="upload" class="btn" formnovalidate>Încarcă CSV</button>
@@ -161,7 +159,7 @@
       <!-- ========== 3. Setări și butoane ========== -->
       <aside class="settings">
         <section class="card sticky">
-          <h2><span class="step">3</span> Setări</h2>
+          <h2>Setări</h2>
 
           <label class="field">Kerf — lățimea tăieturii (mm)
             <input type="number" name="kerf" value="{{ settings.kerf }}" min="0" step="any"{{ mark('kerf') }}>
@@ -171,14 +169,13 @@
           <label class="field">Rest reutilizabil — latura minimă (mm)
             <input type="number" name="min_offcut" value="{{ settings.min_offcut }}" min="1" step="any"{{ mark('min_offcut') }}>
             {{ msg('min_offcut') }}
-            <span class="field-hint">Bucățile rămase cu ambele laturi cel puțin atât se păstrează; restul e deșeu.</span>
+            <span class="field-hint">Bucățile mai mici sunt deșeu.</span>
           </label>
 
           <label class="field">Preț relativ tăiere (pe metru)
             <input type="number" name="cut_price" value="{{ settings.cut_price }}" min="0" step="any"{{ mark('cut_price') }}>
             {{ msg('cut_price') }}
-            <span class="field-hint">Costurile sunt în unități relative, nu în lei: contează doar cât de scump e un metru de tăiere
-              față de un m² de placă (coloana „Cost / m²”). Costul de producție = plăcile folosite + metrii de tăiere × acest preț.</span>
+            <span class="field-hint">Unități relative, nu lei: cât costă un metru de tăiere față de un m² de placă („Cost / m²”).</span>
           </label>
 
           <fieldset class="algos">
@@ -218,7 +215,7 @@
         <td data-label="Înălțime (mm)"><input type="number" name="stock_height" value="2070" min="1" step="any"></td>
         <td data-label="Bucăți"><input type="number" name="stock_quantity" min="0" step="1" placeholder="∞" class="w-small"></td>
         <td data-label="Cost / m²"><input type="number" name="stock_cost" value="0" min="0" step="any" class="w-small"></td>
-        <td class="row-actions-cell"><button type="button" class="btn-icon move-row" data-move="up" title="Mută mai sus (se folosește mai devreme)" aria-label="Mută mai sus">↑</button><button type="button" class="btn-icon move-row" data-move="down" title="Mută mai jos" aria-label="Mută mai jos">↓</button><button type="button" class="btn-icon remove-row" title="Șterge rândul" aria-label="Șterge rândul">✕</button></td>
+        <td class="row-actions-cell"><button type="button" class="btn-icon move-row" data-move="up" title="Mută mai sus (se folosește mai devreme)" aria-label="Mută mai sus">{{ ui.icon("up") }}</button><button type="button" class="btn-icon move-row" data-move="down" title="Mută mai jos" aria-label="Mută mai jos">{{ ui.icon("down") }}</button><button type="button" class="btn-icon remove-row" title="Șterge rândul" aria-label="Șterge rândul">{{ ui.icon("x") }}</button></td>
       </tr>
     </template>
     
@@ -235,7 +232,7 @@
             <option value="0">Nu</option>
           </select>
         </td>
-        <td class="row-actions-cell"><button type="button" class="btn-icon remove-row" title="Șterge rândul" aria-label="Șterge rândul">✕</button></td>
+        <td class="row-actions-cell"><button type="button" class="btn-icon remove-row" title="Șterge rândul" aria-label="Șterge rândul">{{ ui.icon("x") }}</button></td>
       </tr>
     </template>
 
@@ -257,15 +254,15 @@
       </div>
       <div class="results-head">
         <div>
-          <p class="eyebrow">Rezultat</p>
+          <p class="kicker">Rezultatul optimizării</p>
           <h2>{{ algorithms[settings.algorithm][0] }} <span class="muted">· {{ algorithms[settings.algorithm][1] }}</span></h2>
         </div>
         <div class="downloads">
-          <a class="btn btn-soft" download="plan_taiere.csv" href="data:text/csv;base64,{{ result.csv_b64 }}">⤓ CSV</a>
-          <a class="btn btn-soft" download="plan_taiere.json" href="data:application/json;base64,{{ result.json_b64 }}">⤓ JSON</a>
-          <button type="submit" name="action" value="animate" class="btn btn-soft">▶ Pas cu pas</button>
-          <button type="button" class="btn btn-soft" data-print-labels>🏷 Etichete</button>
-          <button type="button" class="btn btn-primary" data-print>🖨 Printează fișa</button>
+          <a class="btn" download="plan_taiere.csv" href="data:text/csv;base64,{{ result.csv_b64 }}">{{ ui.icon("download") }} CSV</a>
+          <a class="btn" download="plan_taiere.json" href="data:application/json;base64,{{ result.json_b64 }}">{{ ui.icon("download") }} JSON</a>
+          <button type="submit" name="action" value="animate" class="btn">{{ ui.icon("steps") }} Pas cu pas</button>
+          <button type="button" class="btn" data-print-labels>{{ ui.icon("tag") }} Etichete</button>
+          <button type="button" class="btn btn-primary" data-print>{{ ui.icon("print") }} Printează fișa</button>
         </div>
       </div>
 
@@ -296,10 +293,9 @@
       </div>
 
       <p class="hint bound-hint">
-        <strong>Minimul teoretic</strong> = câte plăci și ce cost de material ar fi nevoie dacă piesele ar umple plăcile perfect, fără niciun rest.
-        Nicio soluție nu poate coborî sub el, deci arată cât de aproape de optim e rezultatul.
+        <strong>Minimul teoretic</strong> = plăcile necesare dacă piesele le-ar umple perfect; nicio soluție nu coboară sub el.
         {% if lb.min_boards is not none and m.boards_used == lb.min_boards and not result.unplaced %}
-          <span class="status status-ok">✓ Numărul de plăci e optim.</span>
+          <span class="status status-ok">{{ ui.icon("check") }} Numărul de plăci e optim.</span>
         {% endif %}
       </p>
 
@@ -336,13 +332,12 @@
           {% if result.offcuts %}
           <input type="hidden" name="offcut_stock_json" value="{{ result.offcut_stock_json }}">
           <input type="hidden" name="stock_used_json" value="{{ result.stock_used_json }}">
-          <button type="submit" name="action" value="add_offcuts" class="btn btn-soft" formnovalidate>+ Pune resturile în stoc</button>
+          <button type="submit" name="action" value="add_offcuts" class="btn btn-small" formnovalidate>{{ ui.icon("plus") }} Pune resturile în stoc</button>
           {% endif %}
         </div>
         {% if result.offcuts %}
-        <p class="hint">Bucăți cu ambele laturi de cel puțin {{ settings.min_offcut }} mm, care pot fi folosite la o comandă viitoare.
-          „Pune resturile în stoc” actualizează stocul ca după tăiere: plăcile folosite se scad
-          (cele cu număr limitat de bucăți), iar resturile se adaugă la începutul listei, ca să fie consumate primele.</p>
+        <p class="hint">Bucăți cu ambele laturi de cel puțin {{ settings.min_offcut }} mm. „Pune resturile în stoc” scade plăcile folosite
+          și adaugă resturile la începutul listei, ca să fie consumate primele.</p>
         <div class="table-wrap">
           <table class="data">
             <thead><tr><th>Placa</th><th>Dimensiuni (mm)</th><th class="num">Poziție (x, y)</th><th class="num">Suprafață (m²)</th></tr></thead>
@@ -397,13 +392,13 @@
                 <td>{{ c.label }}</td>
                 <td class="num">{{ "%g"|format(c.width) }} × {{ "%g"|format(c.height) }}</td>
                 <td class="num">{{ c.count }}</td>
-                <td>{% if c.rotated %}<span class="rot">↻ da</span>{% else %}<span class="muted">nu</span>{% endif %}</td>
+                <td>{% if c.rotated %}<span class="rot">{{ ui.icon("rotate") }} da</span>{% else %}<span class="muted">nu</span>{% endif %}</td>
               </tr>
               {% endfor %}
             </tbody>
           </table>
           {# Linkul ia PNG-ul din imaginea de mai sus la clic (app.js), ca imaginea să nu fie de două ori în pagină #}
-          <a class="btn btn-small btn-soft" download="placa_{{ b.number }}.png" href="#" data-png-from="plan-{{ b.number }}">⤓ PNG</a>
+          <a class="btn btn-small" download="placa_{{ b.number }}.png" href="#" data-png-from="plan-{{ b.number }}">{{ ui.icon("download") }} PNG</a>
         </figure>
         {% endfor %}
       </div>
@@ -412,15 +407,14 @@
         <details class="labels-details">
           <summary><strong>Etichete pentru piese ({{ result.labels|length }})</strong>
             <span class="muted">— câte una pe bucată, de lipit după tăiere</span></summary>
-          <p class="hint">Butonul „🏷 Etichete” le tipărește pe coli A4 cu 24 de etichete autoadezive (3 × 8, 70 × 37 mm).
-            Ordinea e cea în care iei piesele de pe masă: placă cu placă, de sus în jos, de la stânga la dreapta.</p>
+          <p class="hint">„Etichete” le tipărește pe coli A4 autoadezive (3 × 8, 70 × 37 mm), în ordinea în care iei piesele de pe placă.</p>
           <div class="labels-sheet">
             {% for l in result.labels %}
             <div class="piece-label">
               <div class="piece-label-top"><strong>{{ l.id }}</strong><span>{{ l.nr }} / {{ l.of }}</span></div>
               <div class="piece-label-name">{{ l.name }}</div>
               <div class="piece-label-size">{{ "%g"|format(l.width) }} × {{ "%g"|format(l.height) }} mm</div>
-              <div class="piece-label-foot">Placa #{{ l.board }}{% if l.rotated %} · ↻ rotită{% endif %}</div>
+              <div class="piece-label-foot">Placa #{{ l.board }}{% if l.rotated %} · rotită{% endif %}</div>
             </div>
             {% endfor %}
           </div>
@@ -435,7 +429,7 @@
     <section class="results" id="rezultate">
       <div class="results-head">
         <div>
-          <p class="eyebrow">Comparație</p>
+          <p class="kicker">Comparație</p>
           <h2>Toți algoritmii, pe aceleași date</h2>
         </div>
       </div>
@@ -463,17 +457,15 @@
                 <td class="num">{{ "%.2f"|format(r.production_cost) }}</td>
                 <td class="num">{{ "%.2f"|format(r.time_ms) }}</td>
                 <td class="num">{{ r.unplaced }}</td>
-                <td>{% if r.errors %}<span class="status status-bad" title="{{ r.errors|join('; ') }}">✕ {{ r.errors|length }} erori</span>{% else %}<span class="status status-ok">✓ corect</span>{% endif %}</td>
-                <td><button type="submit" name="action" value="optimize:{{ r.key }}" class="btn btn-small btn-soft">Vezi planul</button></td>
+                <td>{% if r.errors %}<span class="status status-bad" title="{{ r.errors|join('; ') }}">{{ ui.icon("alert") }} {{ r.errors|length }} erori</span>{% else %}<span class="status status-ok">{{ ui.icon("check") }} corect</span>{% endif %}</td>
+                <td><button type="submit" name="action" value="optimize:{{ r.key }}" class="btn btn-small">Vezi planul</button></td>
               </tr>
               {% endfor %}
             </tbody>
           </table>
         </div>
-        <p class="hint">Minim teoretic: <strong>{{ comparison.lower_bound.min_boards if comparison.lower_bound.min_boards is not none else "—" }}</strong> plăci
-          (aria pieselor împărțită la aria plăcilor, luând întâi plăcile cele mai mari) — nicio soluție nu poate folosi mai puține.</p>
-        <p class="hint">„Cel mai bun” = cele mai puține piese neplasate, apoi costul de producție cel mai mic (material + tăiere), apoi cele mai puține plăci,
-          apoi cel mai puțin deșeu real (adică mai mult material rămas care poate fi refolosit).</p>
+        <p class="hint">Minim teoretic: <strong>{{ comparison.lower_bound.min_boards if comparison.lower_bound.min_boards is not none else "—" }}</strong> plăci.
+          „Cel mai bun” = cele mai puține piese neplasate, apoi cost de producție, apoi plăci, apoi deșeu real.</p>
       </div>
 
       {% for r in comparison.rows if r.errors %}
@@ -502,11 +494,11 @@
           <p class="hint">Nicio placă folosită.</p>
           {% endfor %}
           {% if plan.hidden_boards %}
-          <p class="hint more-plans">+ încă {{ plan.hidden_boards }} plăci — vezi planul complet</p>
+          <p class="hint more-plans">încă {{ plan.hidden_boards }} plăci în planul complet</p>
           {% endif %}
           <div class="plan-col-actions">
-            <button type="submit" name="action" value="optimize:{{ plan.key }}" class="btn btn-small btn-soft">Vezi planul complet</button>
-            <button type="submit" name="action" value="animate:{{ plan.key }}" class="btn btn-small">▶ Pas cu pas</button>
+            <button type="submit" name="action" value="optimize:{{ plan.key }}" class="btn btn-small">Vezi planul complet</button>
+            <button type="submit" name="action" value="animate:{{ plan.key }}" class="btn btn-small btn-ghost">{{ ui.icon("steps") }} Pas cu pas</button>
           </div>
         </div>
         {% endfor %}
@@ -527,11 +519,11 @@
     <section class="results" id="rezultate">
       <div class="results-head">
         <div>
-          <p class="eyebrow">Pas cu pas</p>
+          <p class="kicker">Pas cu pas</p>
           <h2>{{ algorithms[an.key][0] }} <span class="muted">· {{ algorithms[an.key][1] }}</span></h2>
         </div>
         <div class="downloads">
-          <button type="submit" name="action" value="optimize:{{ an.key }}" class="btn btn-soft">Vezi rezultatul complet</button>
+          <button type="submit" name="action" value="optimize:{{ an.key }}" class="btn">Vezi rezultatul complet</button>
         </div>
       </div>
 
@@ -555,18 +547,18 @@
             <span class="muted" data-anim-board></span></div>
           <input type="range" min="0" max="{{ an.steps|length }}" value="0" class="anim-slider" data-anim-slider aria-label="Pasul">
           <div class="anim-controls">
-            <button type="button" class="btn btn-small" data-anim="first" title="Începutul">⏮</button>
-            <button type="button" class="btn btn-small" data-anim="prev" title="Pasul anterior (←)">◀</button>
-            <button type="button" class="btn btn-small btn-primary anim-play" data-anim="play" title="Pornește / oprește">▶ Pornește</button>
-            <button type="button" class="btn btn-small" data-anim="next" title="Pasul următor (→)">▶|</button>
-            <button type="button" class="btn btn-small" data-anim="last" title="Sfârșitul">⏭</button>
+            <button type="button" class="btn btn-small" data-anim="first" title="Începutul" aria-label="Începutul">{{ ui.icon("first") }}</button>
+            <button type="button" class="btn btn-small" data-anim="prev" title="Pasul anterior (←)" aria-label="Pasul anterior">{{ ui.icon("prev") }}</button>
+            <button type="button" class="btn btn-small btn-primary anim-play" data-anim="play" title="Pornește / oprește">{{ ui.icon("play") }}{{ ui.icon("pause") }} <span data-play-text>Pornește</span></button>
+            <button type="button" class="btn btn-small" data-anim="next" title="Pasul următor (→)" aria-label="Pasul următor">{{ ui.icon("next") }}</button>
+            <button type="button" class="btn btn-small" data-anim="last" title="Sfârșitul" aria-label="Sfârșitul">{{ ui.icon("last") }}</button>
             <select data-anim-speed aria-label="Viteza">
               <option value="1200">lent</option>
               <option value="600" selected>normal</option>
               <option value="200">rapid</option>
             </select>
           </div>
-          <p class="anim-text" data-anim-text aria-live="polite">Piesele sunt sortate ({{ an.sort }}). Apasă ▶ sau săgeata → pentru primul pas.</p>
+          <p class="anim-text" data-anim-text aria-live="polite">Piesele sunt sortate ({{ an.sort }}). Apasă „Pornește” sau săgeata → pentru primul pas.</p>
 
           <h3 class="anim-order-title">Ordinea pieselor după sortare</h3>
           <div class="anim-order">
@@ -576,7 +568,7 @@
             {% endfor %}
           </div>
           <p class="hint">Rezultat: {{ an.boards_used }} plăci{% if an.unplaced %}, {{ an.unplaced }} piese neamplasate{% endif %}.
-            Piesa pasului curent are chenar roșu; piesele hașurate sunt rotite.</p>
+            Piesa pasului curent are chenar portocaliu; piesele hașurate sunt rotite.</p>
         </div>
       </div>
       {# Descrierea fiecărui pas, citită de app.js #}

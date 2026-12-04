@@ -75,7 +75,7 @@ def test_compare_shows_all_algorithms():
     for name in ["NFDH", "FFDH", "Guillotine", "MaxRects"]:
         assert name in response.text
     assert "Cel mai bun" in response.text
-    assert response.text.count("✓ corect") == 4   # toate soluțiile trec validarea
+    assert response.text.count(" corect</span>") == 4   # toate soluțiile trec validarea
 
 
 def test_view_plan_from_comparison_uses_that_algorithm():
@@ -267,7 +267,7 @@ def test_benchmark_page_runs_all_sets():
     for cfg in BENCHMARK_CONFIGS:
         assert cfg["name"] in html
     assert "Rezumat pe algoritm" in html
-    assert "✕" not in html                     # nicio eroare de validare
+    assert "status-bad" not in html            # nicio eroare de validare
     assert html.count("Cel mai bun") == len(BENCHMARK_CONFIGS) + 1   # câte unul pe set + explicația
 
 
@@ -488,7 +488,7 @@ def test_comparison_shows_at_most_a_few_plans_per_algorithm():
     html = client.post("/", data=data).text
     images = html.count('alt="NFDH: placa')
     assert images == MAX_COMPARE_PLANS
-    assert "+ încă" in html
+    assert "încă " in html and "plăci în planul complet" in html
 
 
 # ---------------------------------------------------------------------

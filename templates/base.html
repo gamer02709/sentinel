@@ -1,3 +1,4 @@
+{% import "_icons.html" as ui %}
 <!doctype html>
 <html lang="ro">
 <head>
@@ -8,26 +9,27 @@
   <script src="{{ url_for('static', path='theme.js') }}"></script>
 </head>
 <body>
+{{ ui.sprite() }}
 
 <header class="topbar">
   <div class="topbar-inner">
     <div class="brand">
       <svg class="logo" viewBox="0 0 32 32" aria-hidden="true">
-        <rect x="2" y="2" width="28" height="28" rx="5" fill="#2563eb"/>
-        <rect x="6" y="6" width="11" height="13" rx="1.5" fill="#bfdbfe"/>
-        <rect x="19" y="6" width="7" height="7" rx="1.5" fill="#fde68a"/>
-        <rect x="19" y="15" width="7" height="11" rx="1.5" fill="#a7f3d0"/>
-        <rect x="6" y="21" width="11" height="5" rx="1.5" fill="#fecaca"/>
+        <rect x="2" y="2" width="28" height="28" rx="4" fill="#2A324B"/>
+        <rect x="6" y="6" width="11" height="13" rx="1" fill="#F7C59F"/>
+        <rect x="19" y="6" width="7" height="7" rx="1" fill="#C7CCDB"/>
+        <rect x="19" y="15" width="7" height="11" rx="1" fill="#E1E5EE"/>
+        <rect x="6" y="21" width="11" height="5" rx="1" fill="#767B91"/>
       </svg>
       <div>
         <h1>CutOptim2D</h1>
-        <p>Optimizarea tăierii plăcilor de MDF / PAL prin algoritmi de bin packing 2D</p>
+        <p>Optimizarea tăierii plăcilor de MDF / PAL</p>
       </div>
     </div>
     <nav class="nav">
       <a href="/" class="{% if active_page == 'optimize' %}active{% endif %}">Optimizare</a>
       <a href="/benchmark" class="{% if active_page == 'benchmark' %}active{% endif %}">Benchmark</a>
-      <button type="button" id="theme-toggle" class="theme-toggle" aria-label="Schimbă tema">☾</button>
+      <button type="button" id="theme-toggle" class="theme-toggle" aria-label="Schimbă tema">{{ ui.icon("moon") }}{{ ui.icon("sun") }}</button>
     </nav>
   </div>
 </header>

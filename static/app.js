@@ -354,20 +354,22 @@ function setupAnimation(root) {
     root.querySelector("[data-anim-board]").textContent = boards.length ? `· placa #${board} din ${boards.length}` : "";
     root.querySelector("[data-anim-text]").textContent = current
       ? `Pasul ${current}: ${steps[current - 1].text}`
-      : "Piesele sunt sortate. Apasă ▶ sau săgeata → pentru primul pas.";
+      : "Piesele sunt sortate. Apasă „Pornește” sau săgeata → pentru primul pas.";
     if (current === steps.length) stop();
   }
 
   function stop() {
     clearInterval(timer);
     timer = null;
-    playButton.textContent = "▶ Pornește";
+    playButton.classList.remove("playing");      // iconița ▶ / ⏸ se schimbă din CSS
+    playButton.querySelector("[data-play-text]").textContent = "Pornește";
   }
 
   function play() {
     if (timer) return stop();
     if (current === steps.length) show(0);   // de la capăt
-    playButton.textContent = "⏸ Oprește";
+    playButton.classList.add("playing");
+    playButton.querySelector("[data-play-text]").textContent = "Oprește";
     timer = setInterval(() => show(current + 1), Number(root.querySelector("[data-anim-speed]").value));
   }
 

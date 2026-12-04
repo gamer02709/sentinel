@@ -11,11 +11,9 @@
 
   function applyTheme(theme) {
     root.dataset.theme = theme;
+    // iconița (lună / soare) se schimbă din CSS, după data-theme
     const button = document.getElementById("theme-toggle");
-    if (button) {
-      button.textContent = theme === "dark" ? "☀" : "☾";
-      button.title = theme === "dark" ? "Temă luminoasă" : "Temă întunecată";
-    }
+    if (button) button.title = theme === "dark" ? "Temă luminoasă" : "Temă întunecată";
   }
 
   const systemDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
@@ -23,7 +21,7 @@
 
   document.addEventListener("DOMContentLoaded", () => {
     const button = document.getElementById("theme-toggle");
-    applyTheme(root.dataset.theme);   // textul butonului
+    applyTheme(root.dataset.theme);   // titlul butonului
     button.addEventListener("click", () => {
       const next = root.dataset.theme === "dark" ? "light" : "dark";
       try { localStorage.setItem("theme", next); } catch (e) { /* fără memorare */ }

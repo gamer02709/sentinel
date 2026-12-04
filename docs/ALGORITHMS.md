@@ -28,9 +28,9 @@ Utilizatorul poate da **mai multe tipuri de plăci** deodată, fiecare cu dimens
 
 ---
 
-### Cum arăți algoritmul la prezentare: „▶ Pas cu pas”
+### Cum arăți algoritmul la prezentare: „Pas cu pas”
 
-Butonul **▶ Pas cu pas** (din rezultat sau din comparație, pentru fiecare algoritm) arată
+Butonul **Pas cu pas** (din rezultat sau din comparație, pentru fiecare algoritm) arată
 exact pașii de mai sus: întâi ordinea pieselor după sortare, apoi, la fiecare pas, unde
 ajunge piesa (placa, poziția, dacă e rotită) și când se deschide o placă nouă din stoc.
 Pașii se refac din rezultat (`cutting/steps.py`): algoritmii adaugă amplasările în ordinea

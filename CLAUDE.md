@@ -46,6 +46,8 @@ Construiești TOT proiectul: algoritmi, indicatori, vizualizare și interfață.
 
 &#x20;   templates/base.html     # antet + meniu, comun paginilor
 
+&#x20;   templates/\_icons.html  # iconițele SVG (sprite cu <symbol> + macro icon("nume")), fără bibliotecă
+
 &#x20;   templates/index.html    # pagina de optimizare (Jinja2)
 
 &#x20;   templates/benchmark.html # pagina de benchmark (GET /benchmark)
@@ -162,7 +164,7 @@ Construiești TOT proiectul: algoritmi, indicatori, vizualizare și interfață.
 
 \- Sub fiecare plan: lista de tăiere a plăcii (piese grupate: id, denumire, dimensiuni cerute, bucăți, rotită). Fișa de tăiere se printează din CSS (`@media print`): o placă pe pagină A4, fără meniuri și butoane.
 
-\- Etichete pentru piese (`piece\_labels`): una pe bucată, ordonate placă → sus-jos → stânga-dreapta; butonul „🏷 Etichete” tipărește doar etichetele (`body[data-print="labels"]`, coală A4 3 × 8 de 70 × 37 mm, `@page labels`).
+\- Etichete pentru piese (`piece\_labels`): una pe bucată, ordonate placă → sus-jos → stânga-dreapta; butonul „Etichete” tipărește doar etichetele (`body[data-print="labels"]`, coală A4 3 × 8 de 70 × 37 mm, `@page labels`).
 
 \- Pe telefon (≤ 640 px) rândurile tabelelor editabile devin carduri (`td[data-label]`). Butoanele din rezultate sosesc după `app.js`, deci clicurile lor se ascultă pe `document`.
 
@@ -179,6 +181,8 @@ Construiești TOT proiectul: algoritmi, indicatori, vizualizare și interfață.
 \- Limite pentru comenzi mari (în `app.py`): `MAX\_TOTAL\_PIECES` bucăți în total, `MAX\_COMPARE\_PLANS` planuri mici pe algoritm în comparație, `MAX\_FORM\_FIELDS` câmpuri în formular. Figurile se desenează și se închid pe rând (`iter\_board\_figures`), nu toate odată.
 
 \- Pagina de optimizare se trimite în flux (`StreamingResponse` + `template.stream()`): indicatorii apar imediat, planurile și graficele sunt generatoare desenate abia când șablonul ajunge la ele. Desenul trece prin `draw\_pngs` (sub `PLOT\_LOCK`, pyplot nu e sigur pe mai multe fire). `app.js` se încarcă înainte de rezultate; indicatorul „Se desenează…” dispare din CSS (`body:has(.stream-done)`).
+
+\- Aspect: paleta #2A324B (bleumarin, culoarea principală) · #F7C59F (piersică, evidențiere: cel mai bun, pasul curent) · #767B91 · #C7CCDB · #E1E5EE, ca variabile în `:root` din `style.css` (tema întunecată le redefinește). Fără emoji în interfață: iconițele vin din `templates/\_icons.html` (`{{ ui.icon("download") }}`). Culorile graficelor matplotlib sunt în `cutting/plotting.py` (`\_ALGO\_COLORS` verificată pentru daltonism).
 
 \- „Pas cu pas”: fiecare placă e desenată o dată cu `plot\_board(..., gids=...)` și trimisă ca SVG; piesa pasului n are id-ul `step-<n>` (eticheta `step-<n>-label`); `app.js` doar ascunde piesele cu pas > pasul curent. Descrierea pașilor o face serverul (JSON în pagină). Limită: `MAX\_ANIMATION\_STEPS`.
 

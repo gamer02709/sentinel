@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "_icons.html" as ui %}
 {% set active_page = "benchmark" %}
 {% block title %}Benchmark — CutOptim2D{% endblock %}
 
@@ -10,14 +11,14 @@
   <section class="results">
     <div class="results-head">
       <div>
-        <p class="eyebrow">Benchmark</p>
+        <p class="kicker">Benchmark</p>
         <h2>Toți algoritmii, pe {{ bench.sets|length }} seturi de date de test</h2>
       </div>
       {# Formular GET: schimbă datele aleatoare, dar rezultatul rămâne reproductibil #}
       <form method="get" action="/benchmark" class="seed-form">
         <label for="seed">Variantă date</label>
         <input type="number" id="seed" name="seed" value="{{ bench.seed_offset }}" min="0" max="10000" step="1">
-        <button type="submit" class="btn btn-soft">Rulează</button>
+        <button type="submit" class="btn">Rulează</button>
       </form>
     </div>
     <p class="hint">Fiecare set e generat aleator, dar cu <strong>seed fix</strong>, deci la fiecare rulare iese exact la fel.
@@ -55,7 +56,7 @@
               <td class="num">{{ "%.1f"|format(a.cut_m) }}</td>
               <td class="num">{{ "%.2f"|format(a.production_cost) }}</td>
               <td class="num">{{ "%.2f"|format(a.time_ms) }}</td>
-              <td>{% if a.errors %}<span class="status status-bad">✕ {{ a.errors }} erori</span>{% else %}<span class="status status-ok">✓ corect</span>{% endif %}</td>
+              <td>{% if a.errors %}<span class="status status-bad">{{ ui.icon("alert") }} {{ a.errors }} erori</span>{% else %}<span class="status status-ok">{{ ui.icon("check") }} corect</span>{% endif %}</td>
             </tr>
             {% endfor %}
           </tbody>
@@ -94,7 +95,7 @@
                 <td class="num">{{ "%.1f"|format(r.cut_m) }}</td>
                 <td class="num">{{ "%.2f"|format(r.production_cost) }}</td>
                 <td class="num">{{ "%.2f"|format(r.time_ms) }}</td>
-                <td>{% if r.errors %}<span class="status status-bad" title="{{ r.errors|join('; ') }}">✕</span>{% elif r.unplaced %}<span class="status status-bad">{{ r.unplaced }} neplasate</span>{% else %}<span class="status status-ok">✓</span>{% endif %}</td>
+                <td>{% if r.errors %}<span class="status status-bad" title="{{ r.errors|join('; ') }}">{{ ui.icon("alert", "erori") }}</span>{% elif r.unplaced %}<span class="status status-bad">{{ r.unplaced }} neplasate</span>{% else %}<span class="status status-ok">{{ ui.icon("check", "corect") }}</span>{% endif %}</td>
               </tr>
               {% endfor %}
             </tbody>

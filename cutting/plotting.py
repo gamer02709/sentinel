@@ -25,21 +25,23 @@ from .offcuts import Offcut
 
 
 # ---- Stil comun ----
-TEXT = "#1F2937"        # text principal
-MUTED = "#6B7280"       # text secundar (axe, etichete)
-EDGE = "#334155"        # contur piese
-BOARD_FILL = "#EEF1F5"  # zona rămasă liberă pe placă (deșeu)
-OFFCUT_FILL = "#DCFCE7"  # rest reutilizabil
-OFFCUT_EDGE = "#16A34A"
+TEXT = "#2A324B"        # text principal
+MUTED = "#5F6478"       # text secundar (axe, etichete)
+EDGE = "#2A324B"        # contur piese
+BOARD_FILL = "#E1E5EE"  # zona rămasă liberă pe placă (deșeu)
+OFFCUT_FILL = "#DCEBE3"  # rest reutilizabil
+OFFCUT_EDGE = "#3D7F63"
 
-# Paletă de culori pentru piese (deschise, ca textul închis să se citească)
+# Paletă de culori pentru piese: tonuri deschise, potolite, pornite de la paleta paginii
+# (piersică #F7C59F, lavandă #C7CCDB), ca textul închis să se citească pe ele
 _COLORS = [
-    "#8EC5FF", "#FFB86B", "#FF8A8A", "#7DDBC4", "#B7A3FF", "#FFD966",
-    "#9FD47F", "#F7A1D4", "#7FC8E8", "#D9B38C", "#C3D17A", "#A3B3FF",
+    "#F7C59F", "#B9C3E3", "#E7B7B0", "#B5D3C7", "#D6C6E6", "#F1DDA8",
+    "#A9C6DE", "#E9C9D6", "#C9D6A8", "#E3C2A2", "#BBD0E8", "#D3B9A8",
 ]
 
 # Câte o culoare fixă pentru fiecare algoritm în graficele de comparație
-_ALGO_COLORS = ["#94A3B8", "#60A5FA", "#34D399", "#F59E0B", "#A78BFA", "#F472B6"]
+# (verificată pentru daltonism: perechile vecine rămân distincte)
+_ALGO_COLORS = ["#2E4A9E", "#D4733A", "#9B4F96", "#1A9C8A", "#7B93D9", "#A35C24"]
 
 
 def _color_for_piece(piece_id: str) -> str:
@@ -57,7 +59,7 @@ def _style_axes(ax) -> None:
     for side in ("top", "right"):
         ax.spines[side].set_visible(False)
     for side in ("left", "bottom"):
-        ax.spines[side].set_color("#CBD5E1")
+        ax.spines[side].set_color("#C7CCDB")
     ax.tick_params(colors=MUTED, labelsize=9)
     ax.yaxis.label.set_color(MUTED)
     ax.xaxis.label.set_color(MUTED)
@@ -158,7 +160,7 @@ def plot_board(
     )
     ax.set_title(
         f"Utilizare {utilization_percent:.1f}%",
-        loc="right", fontsize=11, fontweight="bold", color="#2563EB",
+        loc="right", fontsize=11, fontweight="bold", color=TEXT,
     )
 
     fig.tight_layout()
@@ -216,7 +218,7 @@ def _comparison_bar_chart(
         )
 
     _style_axes(ax)
-    ax.grid(axis="y", color="#E5E7EB", zorder=0)
+    ax.grid(axis="y", color="#E1E5EE", zorder=0)
     ax.set_ylabel(ylabel, fontsize=9)
     ax.set_title(title, loc="left", fontsize=12, fontweight="bold", color=TEXT, pad=12)
     fig.tight_layout()
@@ -265,9 +267,9 @@ def plot_comparison_material(results: list[dict]) -> Figure:
 
     fig, ax = plt.subplots(figsize=(6, 3.8))
     layers = [
-        (pieces, "Piese", "#60A5FA", TEXT),
-        (reusable, "Rest reutilizabil", "#4ADE80", TEXT),
-        (scrap, "Deșeu real", "#CBD5E1", MUTED),
+        (pieces, "Piese", "#2A324B", "#FFFFFF"),
+        (reusable, "Rest reutilizabil", "#8FC4A9", TEXT),
+        (scrap, "Deșeu real", "#C7CCDB", TEXT),
     ]
     bottom = [0.0] * len(names)
     for values, label, color, text_color in layers:
@@ -312,7 +314,7 @@ def plot_benchmark_summary(set_names: list[str], results_per_set: list[list[dict
     ax.set_xticklabels([textwrap.fill(n, 16) for n in set_names], fontsize=9)
     ax.set_ylim(0, 105)
     _style_axes(ax)
-    ax.grid(axis="y", color="#E5E7EB", zorder=0)
+    ax.grid(axis="y", color="#E1E5EE", zorder=0)
     ax.set_ylabel("Utilizare (%)", fontsize=9)
     ax.set_title("Utilizarea pe fiecare set de date", loc="left", fontsize=12,
                  fontweight="bold", color=TEXT, pad=12)
@@ -333,8 +335,8 @@ def plot_comparison_cost(results: list[dict]) -> Figure:
     totals = [r["production_cost"] for r in results]
 
     fig, ax = plt.subplots(figsize=(6, 3.8))
-    ax.bar(names, material, color="#93C5FD", width=0.6, label="Material", zorder=2)
-    ax.bar(names, cutting, bottom=material, color="#F59E0B", width=0.6, label="Tăiere", zorder=2)
+    ax.bar(names, material, color="#2A324B", width=0.6, label="Material", zorder=2)
+    ax.bar(names, cutting, bottom=material, color="#F7C59F", width=0.6, label="Tăiere", zorder=2)
 
     top = max(totals) if totals and max(totals) > 0 else 1
     for i, total in enumerate(totals):
@@ -343,7 +345,7 @@ def plot_comparison_cost(results: list[dict]) -> Figure:
 
     _style_axes(ax)
     ax.set_ylim(0, top * 1.18)
-    ax.grid(axis="y", color="#E5E7EB", zorder=0)
+    ax.grid(axis="y", color="#E1E5EE", zorder=0)
     ax.set_ylabel("Cost", fontsize=9)
     ax.set_title("Cost de producție (material + tăiere)", loc="left", fontsize=12,
                  fontweight="bold", color=TEXT, pad=12)
