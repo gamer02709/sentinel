@@ -311,7 +311,7 @@ table.data tr.dim td { color: var(--muted); }
 .metric-main { border-top: 3px solid var(--accent); }
 .bar { height: 6px; border-radius: 3px; background: var(--primary-soft); margin-top: 8px; overflow: hidden; }
 .bar div { height: 100%; background: var(--navy); border-radius: 3px; }
-:root[data-theme="dark"] .bar .seg-pieces { background: var(--mist); }
+@media screen { :root[data-theme="dark"] .bar .seg-pieces { background: var(--mist); } }
 .bar-stack { display: flex; background: var(--track); }
 .bar-stack div { border-radius: 0; }
 .bar-stack .seg-reusable { background: var(--reusable-fill); }
