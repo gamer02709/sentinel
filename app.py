@@ -499,6 +499,38 @@ def cutting_lists(solution: Solution, pieces: list[Piece]) -> list[list[dict]]:
     ]
 
 
+def piece_labels(solution: Solution, pieces: list[Piece]) -> list[dict]:
+    """Cate o eticheta pentru fiecare bucata taiata (de lipit pe piesa).
+
+    Ordinea e cea in care omul le ia de pe masa: placa cu placa, de sus in jos,
+    de la stanga la dreapta. „nr” din „of” = a cata bucata e din piesa respectiva (ex: 2 din 4).
+    """
+    by_id = {p.id: p for p in pieces}
+    totals: dict[str, int] = {}
+    for pl in solution.placements:
+        pid = base_piece_id(pl.piece_id)
+        totals[pid] = totals.get(pid, 0) + 1
+
+    seen: dict[str, int] = {}
+    labels = []
+    for pl in sorted(solution.placements, key=lambda q: (q.board_index, q.y, q.x)):
+        pid = base_piece_id(pl.piece_id)
+        piece = by_id.get(pid)
+        seen[pid] = seen.get(pid, 0) + 1
+        labels.append({
+            "id": pid,
+            "name": piece.label if piece else pid,
+            # dimensiunile cerute ale piesei (nu cele dupa rotire)
+            "width": piece.width if piece else pl.width,
+            "height": piece.height if piece else pl.height,
+            "board": pl.board_index + 1,
+            "rotated": pl.rotated,
+            "nr": seen[pid],
+            "of": totals[pid],
+        })
+    return labels
+
+
 def group_unplaced(solution: Solution, pieces: list[Piece]) -> list[dict]:
     """Piesele neamplasate, grupate pe piesa originala: [{id, label, count}]."""
     counts: dict[str, int] = {}
@@ -603,6 +635,7 @@ def build_result(
         # cate placi s-au folosit din fiecare rand al tabelului de stoc (aceeasi ordine)
         "stock_used_json": json.dumps([used for _, used in boards_used_per_type(solution, stock)]),
         "unplaced": group_unplaced(solution, pieces),
+        "labels": piece_labels(solution, pieces),
         "stock_usage": [
             {"name": b.label or "Placă", "size": f"{b.width:g} × {b.height:g}",
              "used": used, "available": b.quantity or "∞", "cost": used * b.cost}

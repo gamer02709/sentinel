@@ -24,7 +24,7 @@ Construiești TOT proiectul: algoritmi, indicatori, vizualizare și interfață.
 
 \- `matplotlib` pentru TOATE graficele (planuri de tăiere și comparații)
 
-\- `fastapi` + `uvicorn` pentru interfață web; pagina HTML generată cu `jinja2` (`templates/`), stil în `static/style.css`, JS minim în `static/app.js` (doar comodități: adăugare/ștergere rânduri, lipire din Excel, deschidere proiect, buton de imprimare, contor la încărcare, animația pas cu pas = doar ascunde/arată piese), `static/theme.js` (tema luminoasă/întunecată) și `static/zoom.js` (plan mărit la clic, `<dialog>`); calculele rămân în Python
+\- `fastapi` + `uvicorn` pentru interfață web; pagina HTML generată cu `jinja2` (`templates/`), stil în `static/style.css`, JS minim în `static/app.js` (doar comodități: adăugare/ștergere rânduri cu „Anulează”, ordinea plăcilor ↑↓, sortare și căutare în tabelul de piese, lipire din Excel, deschidere proiect, buton de imprimare, contor la încărcare, animația pas cu pas = doar ascunde/arată piese), `static/theme.js` (tema luminoasă/întunecată) și `static/zoom.js` (plan mărit la clic, `<dialog>`); calculele rămân în Python
 
 \- Figurile matplotlib se trimit în pagină ca PNG base64 (`<img src="data:image/png;base64,...">`)
 
@@ -161,6 +161,10 @@ Construiești TOT proiectul: algoritmi, indicatori, vizualizare și interfață.
 \- Buton/secțiune "Compară algoritmii": tabel + grafice de comparație + planurile tuturor algoritmilor unul lângă altul.
 
 \- Sub fiecare plan: lista de tăiere a plăcii (piese grupate: id, denumire, dimensiuni cerute, bucăți, rotită). Fișa de tăiere se printează din CSS (`@media print`): o placă pe pagină A4, fără meniuri și butoane.
+
+\- Etichete pentru piese (`piece\_labels`): una pe bucată, ordonate placă → sus-jos → stânga-dreapta; butonul „🏷 Etichete” tipărește doar etichetele (`body[data-print="labels"]`, coală A4 3 × 8 de 70 × 37 mm, `@page labels`).
+
+\- Pe telefon (≤ 640 px) rândurile tabelelor editabile devin carduri (`td[data-label]`). Butoanele din rezultate sosesc după `app.js`, deci clicurile lor se ascultă pe `document`.
 
 \- Proiect = setări + rândurile tabelelor, salvat/deschis ca JSON (`format: cutoptim2d-project`); JSON-ul de rezultat conține proiectul sub cheia `project`, deci poate fi și el redeschis.
 

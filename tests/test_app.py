@@ -530,3 +530,45 @@ def test_plans_are_zoomable_and_counted_while_streaming():
     html = client.post("/", data=form_data("compare")).text
     total = int(re.search(r'class="stream-loading" data-total="(\d+)"', html).group(1))
     assert total == html.count("data-drawn")
+
+
+# ---------------------------------------------------------------------
+# Etichete pentru piese + tabele (ordonare plăci, sortare, căutare, anulare)
+# ---------------------------------------------------------------------
+
+def test_piece_labels_one_per_piece_in_table_order():
+    from app import piece_labels
+    pieces = [Piece("A", 600, 800, 3, True, "Usa"), Piece("B", 300, 200, 5, False, "Polita")]
+    solution = ALGORITHMS["maxrects"].solve([Board(1000, 1000)], pieces, 4)
+    labels = piece_labels(solution, pieces)
+
+    assert len(labels) == len(solution.placements) == 8
+    # placă cu placă, de sus în jos
+    keys = [(l["board"], ) for l in labels]
+    assert keys == sorted(keys)
+    # fiecare bucată are numărul ei: 1/3, 2/3, 3/3
+    assert sorted(l["nr"] for l in labels if l["id"] == "A") == [1, 2, 3]
+    assert all(l["of"] == 3 for l in labels if l["id"] == "A")
+    # dimensiunile cerute, nu cele după rotire
+    assert all((l["width"], l["height"]) == (600, 800) for l in labels if l["id"] == "A")
+
+
+def test_result_page_has_labels_section():
+    html = client.post("/", data=form_data("optimize")).text
+    assert "data-print-labels" in html
+    assert html.count('class="piece-label"') == 6          # 2 + 4 bucăți
+    assert "Etichete pentru piese (6)" in html
+    assert "built-in method" not in html                    # cheile nu se confundă cu metode de dict
+    assert re.search(r'<span>1 / 2</span>', html)
+
+
+def test_tables_have_move_sort_search_and_undo_controls():
+    html = client.get("/").text
+    # săgeți ↑↓ doar la plăci (ordinea lor contează); 2 rânduri + șablon
+    assert html.count('data-move="up"') == 3
+    assert 'data-sort="piece_width"' in html and 'id="piece-search"' in html
+    # căutarea nu are `name`, deci nu se trimite cu formularul
+    assert re.search(r'<input type="search" id="piece-search"(?![^>]*name=)', html)
+    assert 'id="undo-toast"' in html
+    # etichete pentru cardurile de pe telefon
+    assert 'data-label="Lățime (mm)"' in html

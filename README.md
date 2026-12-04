@@ -11,6 +11,8 @@ Application for optimizing the usage of MDF, PAL (chipboard) or similar flat mat
 - **Algorithm comparison** — utilization, material breakdown (pieces / offcuts / scrap), board count and execution time charts, plus the cutting plans of all algorithms side by side
 - **Cutting list per board** — under each plan: which pieces go on that board (ID, name, size, count, rotated)
 - **Printable cutting sheet** — "Print" button; one board per A4 page with its plan and cutting list (print stylesheet, no PDF library)
+- **Piece labels** — "🏷 Labels" prints one sticker per cut piece (ID, name, size, copy number, board) on A4 sheets of 3 × 8 labels (70 × 37 mm), in the order pieces come off the table
+- **Table tools** — reorder stock boards (↑↓), sort pieces by clicking a column header, search pieces by ID or name, undo a deleted row; on phones every row becomes a card
 - **Ready-made examples** — kitchen, wardrobe and a large mixed order, loaded with one click
 - **Paste from Excel** — copy cells in Excel and press Ctrl+V in a table cell; missing rows are added, a header row is skipped
 - **Save / open project** — download the entered data (settings, stock, pieces) as JSON and open it later; an exported result JSON can be opened too

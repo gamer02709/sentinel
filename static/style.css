@@ -135,7 +135,7 @@ code { background: var(--code-bg); padding: 1px 6px; border-radius: 5px; font-si
 }
 
 /* ===== Câmpuri de formular ===== */
-input[type="text"], input[type="number"], select {
+input[type="text"], input[type="number"], input[type="search"], select {
   width: 100%;
   padding: 8px 10px;
   border: 1px solid var(--border-strong);
@@ -484,3 +484,92 @@ img.zoomable { cursor: zoom-in; }
 .anim-chip.current small { color: #fee2e2; }
 .anim-chip-unplaced { border-style: dashed; border-color: var(--error); }
 @media print { .anim-controls, .anim-slider, .anim-order { display: none; } }
+
+/* ===== Ordinea plăcilor (↑↓), sortare și căutare în tabelul de piese ===== */
+.row-actions-cell { white-space: nowrap; }
+.btn-icon.move-row:hover { background: var(--primary-soft); color: var(--primary); }
+.th-sort {
+  border: none; background: none; padding: 0; cursor: pointer;
+  font: inherit; color: inherit; text-transform: inherit; letter-spacing: inherit;
+}
+.th-sort::after { content: " ↕"; opacity: 0.35; }
+.th-sort[data-dir="asc"]::after { content: " ▲"; opacity: 1; color: var(--primary); }
+.th-sort[data-dir="desc"]::after { content: " ▼"; opacity: 1; color: var(--primary); }
+.th-sort:hover { color: var(--text); }
+.table-search { display: flex; align-items: center; gap: 10px; margin: 4px 0 8px; }
+.table-search input { max-width: 320px; }
+.table-search .muted { font-size: 0.85rem; white-space: nowrap; }
+
+/* ===== Mesajul „Rând șters · Anulează" ===== */
+.toast {
+  position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 50;
+  display: flex; align-items: center; gap: 14px;
+  padding: 10px 12px 10px 18px; border-radius: 12px;
+  background: #0f172a; color: #fff; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+}
+.toast[hidden] { display: none; }
+.toast .btn { background: transparent; color: #93c5fd; border-color: #334155; }
+
+/* ===== Etichete pentru piese ===== */
+.labels-details summary { cursor: pointer; }
+.labels-sheet { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; margin-top: 10px; }
+.piece-label {
+  border: 1px dashed var(--border-strong); border-radius: 8px; padding: 8px 10px;
+  display: flex; flex-direction: column; gap: 2px; font-size: 0.85rem; overflow: hidden;
+}
+.piece-label-top { display: flex; justify-content: space-between; align-items: baseline; }
+.piece-label-top strong { font-size: 1.3rem; }
+.piece-label-top span, .piece-label-foot { color: var(--muted); font-size: 0.8rem; }
+.piece-label-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.piece-label-size { font-variant-numeric: tabular-nums; }
+
+@media print {
+  /* La „Printează fișa" etichetele nu apar */
+  body:not([data-print="labels"]) .labels-card { display: none !important; }
+
+  /* La „🏷 Etichete" apar DOAR etichetele, pe o coală A4 cu 3 × 8 etichete de 70 × 37 mm */
+  body[data-print="labels"] .results > :not(.labels-card),
+  body[data-print="labels"] .labels-details > :not(.labels-sheet) { display: none !important; }
+  body[data-print="labels"] .labels-card { border: none; padding: 0; box-shadow: none; }
+  body[data-print="labels"] .labels-sheet {
+    page: labels;
+    display: grid; grid-template-columns: repeat(3, 70mm); grid-auto-rows: 37mm;
+    gap: 0; margin: 0; width: 210mm;
+  }
+  body[data-print="labels"] .piece-label {
+    border: none; border-radius: 0; padding: 3mm 4mm; break-inside: avoid;
+    font-size: 9pt; color: #000;
+  }
+  body[data-print="labels"] .piece-label-top strong { font-size: 16pt; }
+  body[data-print="labels"] .piece-label-top span,
+  body[data-print="labels"] .piece-label-foot { color: #333; font-size: 8pt; }
+}
+@page labels { size: A4; margin: 0; }
+
+/* ===== Tabelele de date pe telefon: fiecare rând devine un card ===== */
+@media (max-width: 640px) {
+  .grid-table, .grid-table tbody { display: block; }
+  .grid-table thead tr { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+  .grid-table thead th { border: none; padding: 4px 0; }
+  .grid-table thead th:not(:has(.th-sort)) { display: none; }   /* rămân doar butoanele de sortare */
+  .grid-table thead:not(:has(.th-sort)) { display: none; }      /* tabelul de plăci: fără antet */
+
+  .grid-table tbody tr {
+    position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px;
+    padding: 12px; margin-bottom: 10px;
+    border: 1px solid var(--border); border-radius: 12px; background: var(--card);
+  }
+  .grid-table tbody tr[hidden] { display: none; }
+  .grid-table td { display: block; padding: 0; }
+  .grid-table td[data-label]::before {
+    content: attr(data-label); display: block; margin-bottom: 3px;
+    font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; color: var(--muted);
+  }
+  .grid-table input, .grid-table select, .grid-table .w-id, .grid-table .w-small { min-width: 0; width: 100%; }
+  /* denumirea pe tot rândul; butoanele (↑ ↓ ✕) în colțul din dreapta-sus */
+  #stock-body td[data-label="Denumire"], #piece-body td[data-label="Denumire"] { grid-column: 1 / -1; }
+  #stock-body td[data-label="Denumire"] { padding-right: 104px; }
+  #piece-body td[data-label="ID"] { padding-right: 40px; }
+  .grid-table .row-actions-cell { position: absolute; top: 6px; right: 6px; }
+  .table-search input { max-width: none; }
+}

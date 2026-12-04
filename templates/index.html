@@ -80,12 +80,12 @@
                 {% for row in stock_rows %}
                 <tr>
                 {% set k = "stock-" ~ loop.index ~ "-" %}
-                  <td><input type="text" name="stock_label" value="{{ row.label }}" placeholder="ex: PAL Alb"></td>
-                  <td><input type="number" name="stock_width" value="{{ row.width }}" min="1" step="any"{{ mark(k ~ 'width') }}>{{ msg(k ~ 'width') }}</td>
-                  <td><input type="number" name="stock_height" value="{{ row.height }}" min="1" step="any"{{ mark(k ~ 'height') }}>{{ msg(k ~ 'height') }}</td>
-                  <td><input type="number" name="stock_quantity" value="{{ row.quantity }}" min="0" step="1" placeholder="∞" class="w-small"{{ mark(k ~ 'quantity') }}>{{ msg(k ~ 'quantity') }}</td>
-                  <td><input type="number" name="stock_cost" value="{{ row.cost }}" min="0" step="any" class="w-small"{{ mark(k ~ 'cost') }}>{{ msg(k ~ 'cost') }}</td>
-                  <td><button type="button" class="btn-icon remove-row" title="Șterge rândul" aria-label="Șterge rândul">✕</button></td>
+                  <td data-label="Denumire"><input type="text" name="stock_label" value="{{ row.label }}" placeholder="ex: PAL Alb"></td>
+                  <td data-label="Lățime (mm)"><input type="number" name="stock_width" value="{{ row.width }}" min="1" step="any"{{ mark(k ~ 'width') }}>{{ msg(k ~ 'width') }}</td>
+                  <td data-label="Înălțime (mm)"><input type="number" name="stock_height" value="{{ row.height }}" min="1" step="any"{{ mark(k ~ 'height') }}>{{ msg(k ~ 'height') }}</td>
+                  <td data-label="Bucăți"><input type="number" name="stock_quantity" value="{{ row.quantity }}" min="0" step="1" placeholder="∞" class="w-small"{{ mark(k ~ 'quantity') }}>{{ msg(k ~ 'quantity') }}</td>
+                  <td data-label="Cost / m²"><input type="number" name="stock_cost" value="{{ row.cost }}" min="0" step="any" class="w-small"{{ mark(k ~ 'cost') }}>{{ msg(k ~ 'cost') }}</td>
+                  <td class="row-actions-cell"><button type="button" class="btn-icon move-row" data-move="up" title="Mută mai sus (se folosește mai devreme)" aria-label="Mută mai sus">↑</button><button type="button" class="btn-icon move-row" data-move="down" title="Mută mai jos" aria-label="Mută mai jos">↓</button><button type="button" class="btn-icon remove-row" title="Șterge rândul" aria-label="Șterge rândul">✕</button></td>
                 </tr>
                 {% endfor %}
               </tbody>
@@ -104,30 +104,39 @@
             </div>
           </div>
 
+          <div class="table-search">
+            <input type="search" id="piece-search" placeholder="Caută după ID sau denumire…" aria-label="Caută piese" autocomplete="off">
+            <span class="muted" id="piece-search-count" aria-live="polite"></span>
+          </div>
           <div class="table-wrap">
             <table class="grid-table">
               <thead>
                 <tr>
-                  <th>ID</th><th>Denumire</th><th>Lățime (mm)</th><th>Înălțime (mm)</th>
-                  <th>Bucăți</th><th>Rotire</th><th></th>
+                  {# Clic pe antet = sortare (app.js); a doua oară, invers #}
+                  <th><button type="button" class="th-sort" data-sort="piece_id">ID</button></th>
+                  <th><button type="button" class="th-sort" data-sort="piece_label">Denumire</button></th>
+                  <th><button type="button" class="th-sort" data-sort="piece_width">Lățime (mm)</button></th>
+                  <th><button type="button" class="th-sort" data-sort="piece_height">Înălțime (mm)</button></th>
+                  <th><button type="button" class="th-sort" data-sort="piece_quantity">Bucăți</button></th>
+                  <th>Rotire</th><th></th>
                 </tr>
               </thead>
               <tbody id="piece-body">
                 {% for row in rows %}
                 <tr>
                 {% set k = "piece-" ~ loop.index ~ "-" %}
-                  <td><input type="text" name="piece_id" value="{{ row.id }}" class="w-id"{{ mark(k ~ 'id') }}>{{ msg(k ~ 'id') }}</td>
-                  <td><input type="text" name="piece_label" value="{{ row.label }}"></td>
-                  <td><input type="number" name="piece_width" value="{{ row.width }}" min="1" step="any"{{ mark(k ~ 'width') }}>{{ msg(k ~ 'width') }}</td>
-                  <td><input type="number" name="piece_height" value="{{ row.height }}" min="1" step="any"{{ mark(k ~ 'height') }}>{{ msg(k ~ 'height') }}</td>
-                  <td><input type="number" name="piece_quantity" value="{{ row.quantity }}" min="1" step="1" class="w-small"{{ mark(k ~ 'quantity') }}>{{ msg(k ~ 'quantity') }}</td>
-                  <td>
+                  <td data-label="ID"><input type="text" name="piece_id" value="{{ row.id }}" class="w-id"{{ mark(k ~ 'id') }}>{{ msg(k ~ 'id') }}</td>
+                  <td data-label="Denumire"><input type="text" name="piece_label" value="{{ row.label }}"></td>
+                  <td data-label="Lățime (mm)"><input type="number" name="piece_width" value="{{ row.width }}" min="1" step="any"{{ mark(k ~ 'width') }}>{{ msg(k ~ 'width') }}</td>
+                  <td data-label="Înălțime (mm)"><input type="number" name="piece_height" value="{{ row.height }}" min="1" step="any"{{ mark(k ~ 'height') }}>{{ msg(k ~ 'height') }}</td>
+                  <td data-label="Bucăți"><input type="number" name="piece_quantity" value="{{ row.quantity }}" min="1" step="1" class="w-small"{{ mark(k ~ 'quantity') }}>{{ msg(k ~ 'quantity') }}</td>
+                  <td data-label="Rotire">
                     <select name="piece_can_rotate">
                       <option value="1" {% if row.can_rotate %}selected{% endif %}>Da</option>
                       <option value="0" {% if not row.can_rotate %}selected{% endif %}>Nu</option>
                     </select>
                   </td>
-                  <td><button type="button" class="btn-icon remove-row" title="Șterge rândul" aria-label="Șterge rândul">✕</button></td>
+                  <td class="row-actions-cell"><button type="button" class="btn-icon remove-row" title="Șterge rândul" aria-label="Șterge rândul">✕</button></td>
                 </tr>
                 {% endfor %}
               </tbody>
@@ -195,32 +204,38 @@
       </aside>
     </div>
 
+    {# Mesaj „Rând șters · Anulează” (app.js) #}
+    <div class="toast" id="undo-toast" role="status" aria-live="polite" hidden>
+      <span id="undo-text">Rând șters</span>
+      <button type="button" class="btn btn-small" id="undo-button">Anulează</button>
+    </div>
+
     {# Șabloane pentru rânduri noi, folosite de app.js la "Adaugă". #}
     <template id="stock-template">
       <tr>
-        <td><input type="text" name="stock_label" placeholder="ex: PAL Alb"></td>
-        <td><input type="number" name="stock_width" value="2800" min="1" step="any"></td>
-        <td><input type="number" name="stock_height" value="2070" min="1" step="any"></td>
-        <td><input type="number" name="stock_quantity" min="0" step="1" placeholder="∞" class="w-small"></td>
-        <td><input type="number" name="stock_cost" value="0" min="0" step="any" class="w-small"></td>
-        <td><button type="button" class="btn-icon remove-row" title="Șterge rândul" aria-label="Șterge rândul">✕</button></td>
+        <td data-label="Denumire"><input type="text" name="stock_label" placeholder="ex: PAL Alb"></td>
+        <td data-label="Lățime (mm)"><input type="number" name="stock_width" value="2800" min="1" step="any"></td>
+        <td data-label="Înălțime (mm)"><input type="number" name="stock_height" value="2070" min="1" step="any"></td>
+        <td data-label="Bucăți"><input type="number" name="stock_quantity" min="0" step="1" placeholder="∞" class="w-small"></td>
+        <td data-label="Cost / m²"><input type="number" name="stock_cost" value="0" min="0" step="any" class="w-small"></td>
+        <td class="row-actions-cell"><button type="button" class="btn-icon move-row" data-move="up" title="Mută mai sus (se folosește mai devreme)" aria-label="Mută mai sus">↑</button><button type="button" class="btn-icon move-row" data-move="down" title="Mută mai jos" aria-label="Mută mai jos">↓</button><button type="button" class="btn-icon remove-row" title="Șterge rândul" aria-label="Șterge rândul">✕</button></td>
       </tr>
     </template>
     
     <template id="piece-template">
       <tr>
-        <td><input type="text" name="piece_id" class="w-id"></td>
-        <td><input type="text" name="piece_label"></td>
-        <td><input type="number" name="piece_width" value="500" min="1" step="any"></td>
-        <td><input type="number" name="piece_height" value="400" min="1" step="any"></td>
-        <td><input type="number" name="piece_quantity" value="1" min="1" step="1" class="w-small"></td>
-        <td>
+        <td data-label="ID"><input type="text" name="piece_id" class="w-id"></td>
+        <td data-label="Denumire"><input type="text" name="piece_label"></td>
+        <td data-label="Lățime (mm)"><input type="number" name="piece_width" value="500" min="1" step="any"></td>
+        <td data-label="Înălțime (mm)"><input type="number" name="piece_height" value="400" min="1" step="any"></td>
+        <td data-label="Bucăți"><input type="number" name="piece_quantity" value="1" min="1" step="1" class="w-small"></td>
+        <td data-label="Rotire">
           <select name="piece_can_rotate">
             <option value="1" selected>Da</option>
             <option value="0">Nu</option>
           </select>
         </td>
-        <td><button type="button" class="btn-icon remove-row" title="Șterge rândul" aria-label="Șterge rândul">✕</button></td>
+        <td class="row-actions-cell"><button type="button" class="btn-icon remove-row" title="Șterge rândul" aria-label="Șterge rândul">✕</button></td>
       </tr>
     </template>
 
@@ -249,6 +264,7 @@
           <a class="btn btn-soft" download="plan_taiere.csv" href="data:text/csv;base64,{{ result.csv_b64 }}">⤓ CSV</a>
           <a class="btn btn-soft" download="plan_taiere.json" href="data:application/json;base64,{{ result.json_b64 }}">⤓ JSON</a>
           <button type="submit" name="action" value="animate" class="btn btn-soft">▶ Pas cu pas</button>
+          <button type="button" class="btn btn-soft" data-print-labels>🏷 Etichete</button>
           <button type="button" class="btn btn-primary" data-print>🖨 Printează fișa</button>
         </div>
       </div>
@@ -390,6 +406,25 @@
           <a class="btn btn-small btn-soft" download="placa_{{ b.number }}.png" href="#" data-png-from="plan-{{ b.number }}">⤓ PNG</a>
         </figure>
         {% endfor %}
+      </div>
+      {# Etichete de lipit pe piese: coală A4 cu 3 × 8 etichete de 70 × 37 mm #}
+      <div class="card labels-card">
+        <details class="labels-details">
+          <summary><strong>Etichete pentru piese ({{ result.labels|length }})</strong>
+            <span class="muted">— câte una pe bucată, de lipit după tăiere</span></summary>
+          <p class="hint">Butonul „🏷 Etichete” le tipărește pe coli A4 cu 24 de etichete autoadezive (3 × 8, 70 × 37 mm).
+            Ordinea e cea în care iei piesele de pe masă: placă cu placă, de sus în jos, de la stânga la dreapta.</p>
+          <div class="labels-sheet">
+            {% for l in result.labels %}
+            <div class="piece-label">
+              <div class="piece-label-top"><strong>{{ l.id }}</strong><span>{{ l.nr }} / {{ l.of }}</span></div>
+              <div class="piece-label-name">{{ l.name }}</div>
+              <div class="piece-label-size">{{ "%g"|format(l.width) }} × {{ "%g"|format(l.height) }} mm</div>
+              <div class="piece-label-foot">Placa #{{ l.board }}{% if l.rotated %} · ↻ rotită{% endif %}</div>
+            </div>
+            {% endfor %}
+          </div>
+        </details>
       </div>
       <span class="stream-done" hidden></span>
     </section>

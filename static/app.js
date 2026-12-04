@@ -98,25 +98,107 @@ function pasteCells(event, name) {
   updateEmptyHints();
 }
 
+// ---------------------------------------------------------------------
+// Ștergere cu „Anulează": rândurile șterse se țin minte câteva secunde
+// (împreună cu locul lor), ca să poată fi puse înapoi exact unde erau.
+// ---------------------------------------------------------------------
+const toast = document.getElementById("undo-toast");
+let lastDeleted = null;   // { body, rows: [{ row, next }] }
+let toastTimer = null;
+
+function deleteRows(body, rows, text) {
+  lastDeleted = { body, rows: rows.map((row) => ({ row, next: row.nextElementSibling })) };
+  rows.forEach((row) => row.remove());
+  updateEmptyHints();
+  applySearch();
+  document.getElementById("undo-text").textContent = text;
+  toast.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { toast.hidden = true; lastDeleted = null; }, 6000);
+}
+
+document.getElementById("undo-button").addEventListener("click", () => {
+  if (!lastDeleted) return;
+  // în ordine inversă, ca fiecare rând să-și găsească vecinul de după el
+  for (const { row, next } of [...lastDeleted.rows].reverse()) {
+    lastDeleted.body.insertBefore(row, next && next.isConnected ? next : null);
+  }
+  lastDeleted = null;
+  toast.hidden = true;
+  updateEmptyHints();
+  applySearch();
+});
+
 // Butonul „Șterge tot" (piese).
 document.querySelectorAll("[data-clear]").forEach((button) => {
   button.addEventListener("click", () => {
-    tables[button.dataset.clear].innerHTML = "";
-    updateEmptyHints();
+    const body = tables[button.dataset.clear];
+    if (body.rows.length) deleteRows(body, [...body.rows], `${body.rows.length} rânduri șterse`);
   });
 });
 
-// Butoanele ✕ (un singur „ascultător" pe tabel, merge și pentru rândurile noi).
+// Butoanele ✕ și ↑↓ (un singur „ascultător" pe tabel, merge și pentru rândurile noi).
 Object.entries(tables).forEach(([name, body]) => {
   body.addEventListener("paste", (event) => pasteCells(event, name));
   body.addEventListener("click", (event) => {
+    const row = event.target.closest("tr");
     if (event.target.classList.contains("remove-row")) {
-      event.target.closest("tr").remove();
-      updateEmptyHints();
+      deleteRows(body, [row], "Rând șters");
+    }
+    // Ordinea plăcilor contează: se folosesc de sus în jos
+    if (event.target.dataset.move === "up" && row.previousElementSibling) {
+      body.insertBefore(row, row.previousElementSibling);
+      event.target.focus();
+    }
+    if (event.target.dataset.move === "down" && row.nextElementSibling) {
+      body.insertBefore(row.nextElementSibling, row);
+      event.target.focus();
     }
   });
   body.addEventListener("input", updateSummary);
 });
+
+// ---------------------------------------------------------------------
+// Tabelul de piese: sortare (clic pe antet) și căutare.
+// Doar schimbă ordinea / ascunde rânduri în pagină; toate rândurile se trimit în continuare.
+// ---------------------------------------------------------------------
+document.querySelectorAll(".th-sort").forEach((button) => {
+  button.addEventListener("click", () => {
+    const field = button.dataset.sort;
+    const ascending = button.dataset.dir !== "asc";        // al doilea clic: invers
+    document.querySelectorAll(".th-sort").forEach((b) => delete b.dataset.dir);
+    button.dataset.dir = ascending ? "asc" : "desc";
+
+    const value = (row) => row.querySelector(`[name="${field}"]`).value.trim();
+    const isNumber = field !== "piece_id" && field !== "piece_label";
+    const rows = [...tables.piece.rows].sort((a, b) => {
+      const order = isNumber
+        ? (parseFloat(value(a)) || 0) - (parseFloat(value(b)) || 0)
+        : value(a).localeCompare(value(b), "ro", { numeric: true });   // P2 înainte de P10
+      return ascending ? order : -order;
+    });
+    rows.forEach((row) => tables.piece.appendChild(row));
+  });
+});
+
+const search = document.getElementById("piece-search");
+
+function applySearch() {
+  const text = search.value.trim().toLowerCase();
+  let shown = 0;
+  for (const row of tables.piece.rows) {
+    const id = row.querySelector('[name="piece_id"]').value.toLowerCase();
+    const label = row.querySelector('[name="piece_label"]').value.toLowerCase();
+    row.hidden = text !== "" && !id.includes(text) && !label.includes(text);
+    if (!row.hidden) shown++;
+  }
+  document.getElementById("piece-search-count").textContent =
+    text ? `${shown} din ${tables.piece.rows.length}` : "";
+}
+
+search.addEventListener("input", applySearch);
+// Enter în căutare nu trimite formularul (altfel ar porni optimizarea)
+search.addEventListener("keydown", (event) => { if (event.key === "Enter") event.preventDefault(); });
 
 // Câmpurile marcate greșit de server: când utilizatorul le modifică, scoatem marcajul.
 document.getElementById("main-form").addEventListener("input", (event) => {
@@ -158,8 +240,22 @@ document.querySelectorAll("[data-auto-submit]").forEach((input) => {
 });
 
 // „Printează fișa": fișa de tăiere arată bine pe hârtie datorită regulilor @media print din CSS.
-document.querySelectorAll("[data-print]").forEach((button) => {
-  button.addEventListener("click", () => window.print());
+// Butoanele sunt în rezultate, care sosesc DUPĂ acest script, deci ascultăm clicurile pe toată pagina.
+document.addEventListener("click", (event) => {
+  if (event.target.closest("[data-print]")) window.print();
+
+  // „🏷 Etichete": tipărește doar etichetele (CSS: body[data-print="labels"]).
+  if (event.target.closest("[data-print-labels]")) {
+    const details = document.querySelector(".labels-details");
+    const wasOpen = details.open;
+    details.open = true;                       // conținutul unui <details> închis nu se tipărește
+    document.body.dataset.print = "labels";
+    window.addEventListener("afterprint", () => {
+      delete document.body.dataset.print;
+      details.open = wasOpen;
+    }, { once: true });
+    window.print();
+  }
 });
 
 // „⤓ PNG" de sub fiecare plan: descarcă exact imaginea afișată (data:image/png din <img>).
